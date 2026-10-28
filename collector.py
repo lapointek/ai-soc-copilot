@@ -1,16 +1,20 @@
 import json
 import sqlite3
+import os
 from getpass import getpass
+from dotenv import load_dotenv
 
 import requests
 
+load_dotenv(".env")
+
 # Connect to the Wazuh Indexer API
-search_url = "https://YOUR_WAZUH_VM_IP:9200/wazuh-alerts-*/_search"
+search_url = os.getenv("INDEXER_URL").rstrip("/")
+username = os.getenv("USERNAME")
+password = os.getenv("PASSWORD")
+# password = getpass("Indexer password: ")
 
-username = "admin"
-password = getpass("Indexer password: ")
-
-query = {"size": 1, "sort": [{"@timestamp": {"order": "desc"}}]}
+query = {"size": 100, "sort": [{"@timestamp": {"order": "desc"}}]}
 
 response = requests.post(
     search_url, auth=(username, password), json=query, verify=False, timeout=10
@@ -24,41 +28,15 @@ data = response.json()
 # Get the latest alert
 alerts = data["hits"]["hits"]
 
+# Connect to SQLite
+connection = sqlite3.connect("alerts.db")
+cursor = connection.cursor()
+
 print("Alerts returned:", len(alerts))
 
 if not alerts:
     print("No alerts found.")
     raise SystemExit(0)
-
-alert = alerts[0]
-source = alert["_source"]
-
-# Extract the alert information
-index_name = alert["_index"]
-document_id = alert["_id"]
-alert_key = f"{index_name}:{document_id}"
-
-agent = source["agent"]
-rule = source["rule"]
-
-record = {
-    "alert_key": alert_key,
-    "index_name": index_name,
-    "document_id": document_id,
-    "timestamp": source["@timestamp"],
-    "agent_id": agent["id"],
-    "agent_name": agent["name"],
-    "rule_id": rule["id"],
-    "rule_level": rule["level"],
-    "description": rule["description"],
-    "raw_json": json.dumps(source),
-}
-
-print("Prepared alert for:", record["agent_name"])
-
-# Connect to SQLite
-connection = sqlite3.connect("alerts.db")
-cursor = connection.cursor()
 
 # Create the alerts table if needed
 cursor.execute("""
@@ -79,38 +57,6 @@ cursor.execute("""
 connection.commit()
 print("Alerts table is ready")
 
-# Insert the alert
-cursor.execute(
-    """
-    INSERT OR IGNORE INTO alerts (
-        alert_key,
-        index_name,
-        document_id,
-        timestamp,
-        agent_id,
-        agent_name,
-        rule_id,
-        rule_level,
-        description,
-        raw_json
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-""",
-    (
-        record["alert_key"],
-        record["index_name"],
-        record["document_id"],
-        record["timestamp"],
-        record["agent_id"],
-        record["agent_name"],
-        record["rule_id"],
-        record["rule_level"],
-        record["description"],
-        record["raw_json"],
-    ),
-)
-
-connection.commit()
 
 if cursor.rowcount == 1:
     print("New alert inserted successfully")
@@ -122,13 +68,76 @@ cursor.execute("""
     SELECT agent_name, rule_id, rule_level, description
     FROM alerts
     ORDER BY timestamp DESC
-    LIMIT 5
+    LIMIT 100
 """)
 
 rows = cursor.fetchall()
 
+# Process all alerts
+for alert in alerts:
+    source = alert["_source"]
+
+    # Extract the alert information
+    index_name = alert["_index"]
+    document_id = alert["_id"]
+    alert_key = f"{index_name}:{document_id}"
+
+    agent = source["agent"]
+    rule = source["rule"]
+
+    record = {
+        "alert_key": alert_key,
+        "index_name": index_name,
+        "document_id": document_id,
+        "timestamp": source["@timestamp"],
+        "agent_id": agent["id"],
+        "agent_name": agent["name"],
+        "rule_id": rule["id"],
+        "rule_level": rule["level"],
+        "description": rule["description"],
+        "raw_json": json.dumps(source),
+    }
+    print("Processing alert:", record["alert_key"])
+
+    # Insert the alert
+    cursor.execute(
+        """
+        INSERT OR IGNORE INTO alerts (
+            alert_key,
+            index_name,
+            document_id,
+            timestamp,
+            agent_id,
+            agent_name,
+            rule_id,
+            rule_level,
+            description,
+            raw_json
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """,
+        (
+            record["alert_key"],
+            record["index_name"],
+            record["document_id"],
+            record["timestamp"],
+            record["agent_id"],
+            record["agent_name"],
+            record["rule_id"],
+            record["rule_level"],
+            record["description"],
+            record["raw_json"],
+        ),
+    )
+
+connection.commit()
+
+print("Prepared alert for:", record["agent_name"])
 print("\nSaved alerts:")
 for row in rows:
     print(row)
+
+    cursor.execute("SELECT COUNT(*) FROM alerts")
+print("Total alerts in database:", cursor.fetchone()[0])
 
 connection.close()
