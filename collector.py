@@ -73,6 +73,9 @@ cursor.execute("""
 
 rows = cursor.fetchall()
 
+
+new_alerts = 0
+duplicates = 0
 # Process all alerts
 for alert in alerts:
     source = alert["_source"]
@@ -129,15 +132,18 @@ for alert in alerts:
             record["raw_json"],
         ),
     )
+    if cursor.rowcount == 1:
+        new_alerts += 1
+    else:
+        duplicates += 1
 
 connection.commit()
 
-print("Prepared alert for:", record["agent_name"])
-print("\nSaved alerts:")
-for row in rows:
-    print(row)
+print("Alerts returned:", len(alerts))
+print("New alerts saved:", new_alerts)
+print("Duplicates skipped:", duplicates)
 
-    cursor.execute("SELECT COUNT(*) FROM alerts")
+cursor.execute("SELECT COUNT(*) FROM alerts")
 print("Total alerts in database:", cursor.fetchone()[0])
 
 connection.close()
