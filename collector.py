@@ -3,6 +3,7 @@ import sqlite3
 import os
 from getpass import getpass
 from dotenv import load_dotenv
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -45,13 +46,20 @@ cursor.execute("""
 latest_timestamp = cursor.fetchone()[0]
 print("Latest saved timestamp:", latest_timestamp)
 
-# Query alerts
-query = {
-    "size": 100,
-    "sort": [{"@timestamp": {"order": "desc"}}],
-    # filter alerts based on fields value, >= latest timestamp
-    "query": {"range": {"@timestamp": {"gte": latest_timestamp}}},
-}
+# Calculate a 5 min overlap window
+if latest_timestamp is not None:
+    latest_datetime = datetime.fromisoformat(latest_timestamp.replace("Z", "+00:00"))
+    overlap = timedelta(minutes=5)
+    start_timestamp = latest_datetime - overlap
+    start_timestamp = start_timestamp.isoformat()
+
+else:
+    start_timestamp = None
+
+# API query
+query = {"size": 100, "sort": [{"@timestamp": {"order": "desc"}}]}
+if start_timestamp is not None:
+    query["query"] = {"range": {"@timestamp": {"gte": start_timestamp}}}
 
 # API connection to Indexer
 response = requests.post(
