@@ -14,29 +14,9 @@ username = os.getenv("USERNAME")
 password = os.getenv("PASSWORD")
 # password = getpass("Indexer password: ")
 
-query = {"size": 100, "sort": [{"@timestamp": {"order": "desc"}}]}
-
-response = requests.post(
-    search_url, auth=(username, password), json=query, verify=False, timeout=10
-)
-
-print("HTTP status:", response.status_code)
-response.raise_for_status()
-
-data = response.json()
-
-# Get the latest alert
-alerts = data["hits"]["hits"]
-
 # Connect to SQLite
 connection = sqlite3.connect("alerts.db")
 cursor = connection.cursor()
-
-print("Alerts returned:", len(alerts))
-
-if not alerts:
-    print("No alerts found.")
-    raise SystemExit(0)
 
 # Create the alerts table if needed
 cursor.execute("""
@@ -57,11 +37,39 @@ cursor.execute("""
 connection.commit()
 print("Alerts table is ready")
 
+# Timestamp
+cursor.execute("""
+    SELECT MAX(timestamp)
+    FROM alerts
+""")
+latest_timestamp = cursor.fetchone()[0]
+print("Latest saved timestamp:", latest_timestamp)
 
-if cursor.rowcount == 1:
-    print("New alert inserted successfully")
-else:
-    print("Alert already exists; skipped duplicate")
+# Query alerts
+query = {
+    "size": 100,
+    "sort": [{"@timestamp": {"order": "desc"}}],
+    # filter alerts based on fields value, >= latest timestamp
+    "query": {"range": {"@timestamp": {"gte": latest_timestamp}}},
+}
+
+# API connection to Indexer
+response = requests.post(
+    search_url, auth=(username, password), json=query, verify=False, timeout=10
+)
+
+data = response.json()
+
+# Get the latest alert
+alerts = data["hits"]["hits"]
+
+# Print number of alerts returned
+# print("Alerts returned:", len(alerts))
+
+if not alerts:
+    print("No alerts found.")
+    raise SystemExit(0)
+
 
 # Read saved alerts back from SQLite
 cursor.execute("""
@@ -76,7 +84,7 @@ rows = cursor.fetchall()
 
 new_alerts = 0
 duplicates = 0
-# Process all alerts
+# Process all alerts in for loop
 for alert in alerts:
     source = alert["_source"]
 
@@ -100,7 +108,6 @@ for alert in alerts:
         "description": rule["description"],
         "raw_json": json.dumps(source),
     }
-    print("Processing alert:", record["alert_key"])
 
     # Insert the alert
     cursor.execute(
@@ -139,11 +146,30 @@ for alert in alerts:
 
 connection.commit()
 
+cursor.execute("""
+    SELECT alert_key, timestamp, agent_name, description
+    FROM alerts
+    ORDER BY timestamp DESC
+    LIMIT 5
+""")
+
+for row in cursor.fetchall():
+    print(row)
+
+cursor.execute("""
+    SELECt MAX(timestamp)
+    FROM alerts
+""")
+
+# get latest timestamp
+print("Latest timestamp:", cursor.fetchone()[0])
+
 print("Alerts returned:", len(alerts))
 print("New alerts saved:", new_alerts)
 print("Duplicates skipped:", duplicates)
 
 cursor.execute("SELECT COUNT(*) FROM alerts")
 print("Total alerts in database:", cursor.fetchone()[0])
+
 
 connection.close()
