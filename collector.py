@@ -59,6 +59,9 @@ else:
 
 batch_size = 100
 offset = 0
+new_alerts = 0
+duplicates = 0
+total_alerts_returned = 0
 # API query
 while True:
     query = {
@@ -74,99 +77,81 @@ while True:
     response = requests.post(
         search_url, auth=(username, password), json=query, verify=False, timeout=10
     )
+    response.raise_for_status()
     data = response.json()
 
     # Get the latest alert
     alerts = data["hits"]["hits"]
     alerts_returned = len(alerts)
+    total_alerts_returned += alerts_returned
     print("Alerts returned:", alerts_returned)
+
+    for alert in alerts:
+        source = alert["_source"]
+        # Extract the alert information
+        index_name = alert["_index"]
+        document_id = alert["_id"]
+        alert_key = f"{index_name}:{document_id}"
+
+        agent = source["agent"]
+        rule = source["rule"]
+
+        record = {
+            "alert_key": alert_key,
+            "index_name": index_name,
+            "document_id": document_id,
+            "timestamp": source["@timestamp"],
+            "agent_id": agent["id"],
+            "agent_name": agent["name"],
+            "rule_id": rule["id"],
+            "rule_level": rule["level"],
+            "description": rule["description"],
+            "raw_json": json.dumps(source),
+        }
+
+        # Insert the alert
+        cursor.execute(
+            """
+            INSERT OR IGNORE INTO alerts (
+                alert_key,
+                index_name,
+                document_id,
+                timestamp,
+                agent_id,
+                agent_name,
+                rule_id,
+                rule_level,
+                description,
+                raw_json
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+            (
+                record["alert_key"],
+                record["index_name"],
+                record["document_id"],
+                record["timestamp"],
+                record["agent_id"],
+                record["agent_name"],
+                record["rule_id"],
+                record["rule_level"],
+                record["description"],
+                record["raw_json"],
+            ),
+        )
+        if cursor.rowcount == 1:
+            new_alerts += 1
+        else:
+            duplicates += 1
 
     if alerts_returned < batch_size:
         print("No more batches available")
-    break
+        break
 
-# Print number of alerts returned
-# print("Alerts returned:", len(alerts))
-
-if not alerts:
-    print("No alerts found.")
-    raise SystemExit(0)
-
-
-# Read saved alerts back from SQLite
-cursor.execute("""
-    SELECT agent_name, rule_id, rule_level, description
-    FROM alerts
-    ORDER BY timestamp DESC
-    LIMIT 100
-""")
-
-rows = cursor.fetchall()
-
-
-new_alerts = 0
-duplicates = 0
-# Process all alerts in for loop
-for alert in alerts:
-    source = alert["_source"]
-
-    # Extract the alert information
-    index_name = alert["_index"]
-    document_id = alert["_id"]
-    alert_key = f"{index_name}:{document_id}"
-
-    agent = source["agent"]
-    rule = source["rule"]
-
-    record = {
-        "alert_key": alert_key,
-        "index_name": index_name,
-        "document_id": document_id,
-        "timestamp": source["@timestamp"],
-        "agent_id": agent["id"],
-        "agent_name": agent["name"],
-        "rule_id": rule["id"],
-        "rule_level": rule["level"],
-        "description": rule["description"],
-        "raw_json": json.dumps(source),
-    }
-
-    # Insert the alert
-    cursor.execute(
-        """
-        INSERT OR IGNORE INTO alerts (
-            alert_key,
-            index_name,
-            document_id,
-            timestamp,
-            agent_id,
-            agent_name,
-            rule_id,
-            rule_level,
-            description,
-            raw_json
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """,
-        (
-            record["alert_key"],
-            record["index_name"],
-            record["document_id"],
-            record["timestamp"],
-            record["agent_id"],
-            record["agent_name"],
-            record["rule_id"],
-            record["rule_level"],
-            record["description"],
-            record["raw_json"],
-        ),
-    )
-    if cursor.rowcount == 1:
-        new_alerts += 1
-    else:
-        duplicates += 1
+    offset += batch_size
 
 connection.commit()
+print("Total alerts returned:", total_alerts_returned)
 
 cursor.execute("""
     SELECT alert_key, timestamp, agent_name, description
@@ -175,23 +160,13 @@ cursor.execute("""
     LIMIT 5
 """)
 
-for row in cursor.fetchall():
-    print(row)
-
-cursor.execute("""
-    SELECt MAX(timestamp)
-    FROM alerts
-""")
-
 # get latest timestamp
 print("Latest timestamp:", cursor.fetchone()[0])
 
-print("Alerts returned:", len(alerts))
 print("New alerts saved:", new_alerts)
 print("Duplicates skipped:", duplicates)
 
 cursor.execute("SELECT COUNT(*) FROM alerts")
 print("Total alerts in database:", cursor.fetchone()[0])
-
 
 connection.close()
