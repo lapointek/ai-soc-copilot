@@ -154,10 +154,8 @@ connection.commit()
 print("Total alerts returned:", total_alerts_returned)
 
 cursor.execute("""
-    SELECT alert_key, timestamp, agent_name, description
+    SELECT MAX(timestamp)
     FROM alerts
-    ORDER BY timestamp DESC
-    LIMIT 5
 """)
 
 # get latest timestamp
