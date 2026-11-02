@@ -56,20 +56,34 @@ if latest_timestamp is not None:
 else:
     start_timestamp = None
 
+
+batch_size = 100
+offset = 0
 # API query
-query = {"size": 100, "sort": [{"@timestamp": {"order": "desc"}}]}
-if start_timestamp is not None:
-    query["query"] = {"range": {"@timestamp": {"gte": start_timestamp}}}
+while True:
+    query = {
+        "from": offset,
+        "size": batch_size,
+        "sort": [{"@timestamp": {"order": "desc"}}],
+    }
 
-# API connection to Indexer
-response = requests.post(
-    search_url, auth=(username, password), json=query, verify=False, timeout=10
-)
+    if start_timestamp is not None:
+        query["query"] = {"range": {"@timestamp": {"gte": start_timestamp}}}
 
-data = response.json()
+    # API connection to Indexer
+    response = requests.post(
+        search_url, auth=(username, password), json=query, verify=False, timeout=10
+    )
+    data = response.json()
 
-# Get the latest alert
-alerts = data["hits"]["hits"]
+    # Get the latest alert
+    alerts = data["hits"]["hits"]
+    alerts_returned = len(alerts)
+    print("Alerts returned:", alerts_returned)
+
+    if alerts_returned < batch_size:
+        print("No more batches available")
+    break
 
 # Print number of alerts returned
 # print("Alerts returned:", len(alerts))
