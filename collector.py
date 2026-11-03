@@ -10,13 +10,15 @@ import requests
 load_dotenv(".env")
 
 # Connect to the Wazuh Indexer API
-search_url = os.getenv("INDEXER_URL").rstrip("/")
+INDEXER_URL = os.getenv("INDEXER_URL").strip("/")
+search_url = INDEXER_URL + "/wazuh-alerts-*/_search"
+scroll_url = INDEXER_URL + "/_search/scroll"
+# Get the username and password from environment variables
 username = os.getenv("USERNAME")
 password = os.getenv("PASSWORD")
-# password = getpass("Indexer password: ")
 
 # Connect to SQLite
-connection = sqlite3.connect("alerts.db")
+connection = sqlite3.connect("data/alerts.db")
 cursor = connection.cursor()
 
 # Create the alerts table if needed
@@ -58,113 +60,141 @@ else:
 
 
 batch_size = 100
-offset = 0
 new_alerts = 0
 duplicates = 0
 total_alerts_returned = 0
-# API query
-while True:
-    query = {
-        "from": offset,
-        "size": batch_size,
-        "sort": [{"@timestamp": {"order": "desc"}}],
-    }
+scroll_id = None
 
-    if start_timestamp is not None:
-        query["query"] = {"range": {"@timestamp": {"gte": start_timestamp}}}
+query = {"size": batch_size, "sort": ["_doc"]}
 
+if start_timestamp is not None:
+    query["query"] = {"range": {"@timestamp": {"gte": start_timestamp}}}
+
+try:
     # API connection to Indexer
     response = requests.post(
-        search_url, auth=(username, password), json=query, verify=False, timeout=10
+        search_url,
+        auth=(username, password),
+        json=query,
+        params={"scroll": "2m"},
+        verify=False,
+        timeout=30,
     )
     response.raise_for_status()
     data = response.json()
-
-    # Get the latest alert
+    scroll_id = data["_scroll_id"]
     alerts = data["hits"]["hits"]
+    # Get the latest alert
     alerts_returned = len(alerts)
-    total_alerts_returned += alerts_returned
-    print("Alerts returned:", alerts_returned)
 
-    for alert in alerts:
-        source = alert["_source"]
-        # Extract the alert information
-        index_name = alert["_index"]
-        document_id = alert["_id"]
-        alert_key = f"{index_name}:{document_id}"
+    # API query
+    while alerts:
 
-        agent = source["agent"]
-        rule = source["rule"]
+        total_alerts_returned += alerts_returned
 
-        record = {
-            "alert_key": alert_key,
-            "index_name": index_name,
-            "document_id": document_id,
-            "timestamp": source["@timestamp"],
-            "agent_id": agent["id"],
-            "agent_name": agent["name"],
-            "rule_id": rule["id"],
-            "rule_level": rule["level"],
-            "description": rule["description"],
-            "raw_json": json.dumps(source),
-        }
+        for alert in alerts:
+            source = alert["_source"]
+            # Extract the alert information
+            index_name = alert["_index"]
+            document_id = alert["_id"]
+            alert_key = f"{index_name}:{document_id}"
 
-        # Insert the alert
-        cursor.execute(
-            """
-            INSERT OR IGNORE INTO alerts (
-                alert_key,
-                index_name,
-                document_id,
-                timestamp,
-                agent_id,
-                agent_name,
-                rule_id,
-                rule_level,
-                description,
-                raw_json
+            agent = source["agent"]
+            rule = source["rule"]
+
+            record = {
+                "alert_key": alert_key,
+                "index_name": index_name,
+                "document_id": document_id,
+                "timestamp": source["@timestamp"],
+                "agent_id": agent["id"],
+                "agent_name": agent["name"],
+                "rule_id": rule["id"],
+                "rule_level": rule["level"],
+                "description": rule["description"],
+                "raw_json": json.dumps(source),
+            }
+
+            # Insert the alert
+            cursor.execute(
+                """
+                INSERT OR IGNORE INTO alerts (
+                    alert_key,
+                    index_name,
+                    document_id,
+                    timestamp,
+                    agent_id,
+                    agent_name,
+                    rule_id,
+                    rule_level,
+                    description,
+                    raw_json
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+                (
+                    record["alert_key"],
+                    record["index_name"],
+                    record["document_id"],
+                    record["timestamp"],
+                    record["agent_id"],
+                    record["agent_name"],
+                    record["rule_id"],
+                    record["rule_level"],
+                    record["description"],
+                    record["raw_json"],
+                ),
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-            (
-                record["alert_key"],
-                record["index_name"],
-                record["document_id"],
-                record["timestamp"],
-                record["agent_id"],
-                record["agent_name"],
-                record["rule_id"],
-                record["rule_level"],
-                record["description"],
-                record["raw_json"],
-            ),
+            if cursor.rowcount == 1:
+                new_alerts += 1
+            else:
+                duplicates += 1
+
+        # Get the next batch of alerts using the scroll API
+        response = requests.post(
+            scroll_url,
+            auth=(username, password),
+            json={"scroll": "2m", "scroll_id": scroll_id},
+            verify=False,
+            timeout=30,
         )
-        if cursor.rowcount == 1:
-            new_alerts += 1
-        else:
-            duplicates += 1
 
-    if alerts_returned < batch_size:
-        print("No more batches available")
-        break
+        response.raise_for_status()
+        data = response.json()
 
-    offset += batch_size
+        scroll_id = data["_scroll_id"]
+        alerts = data["hits"]["hits"]
 
+finally:
+    if scroll_id is not None:
+        requests.delete(
+            scroll_url,
+            auth=(username, password),
+            json={"scroll_id": scroll_id},
+            verify=False,
+            timeout=10,
+        )
+
+# Commit the changes to the database
 connection.commit()
+
+# Print the total number of alerts returned from the API
 print("Total alerts returned:", total_alerts_returned)
 
+# Print the latest timestamp after saving new alerts
 cursor.execute("""
     SELECT MAX(timestamp)
     FROM alerts
 """)
-
-# get latest timestamp
 print("Latest timestamp:", cursor.fetchone()[0])
 
+# Print the number of new alerts saved and duplicates skipped
 print("New alerts saved:", new_alerts)
 print("Duplicates skipped:", duplicates)
 
+# Print the total number of alerts in the database
 cursor.execute("SELECT COUNT(*) FROM alerts")
 print("Total alerts in database:", cursor.fetchone()[0])
 
+# Close the database connection
 connection.close()
