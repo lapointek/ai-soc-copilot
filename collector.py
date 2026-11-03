@@ -17,6 +17,9 @@ scroll_url = INDEXER_URL + "/_search/scroll"
 username = os.getenv("USERNAME")
 password = os.getenv("PASSWORD")
 
+if not os.path.exists("data"):
+    os.makedirs("data")
+
 # Connect to SQLite
 connection = sqlite3.connect("data/alerts.db")
 cursor = connection.cursor()
