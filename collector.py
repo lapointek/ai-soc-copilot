@@ -9,19 +9,25 @@ import requests
 
 load_dotenv(".env")
 
+# Project directory and database path
+PROJECT_DIR = Path(__file__).resolve().parent
+DB_PATH = PROJECT_DIR / "data" / "alerts.db"
+
 # Connect to the Wazuh Indexer API
 INDEXER_URL = os.getenv("INDEXER_URL").strip("/")
 search_url = INDEXER_URL + "/wazuh-alerts-*/_search"
 scroll_url = INDEXER_URL + "/_search/scroll"
+
 # Get the username and password from environment variables
 username = os.getenv("USERNAME")
 password = os.getenv("PASSWORD")
 
-if not os.path.exists("data"):
-    os.makedirs("data")
+# Create the data directory if it doesn't exist
+if not os.path.exists(PROJECT_DIR / "data"):
+    os.makedirs(PROJECT_DIR / "data")
 
 # Connect to SQLite
-connection = sqlite3.connect("data/alerts.db")
+connection = sqlite3.connect(DB_PATH)
 cursor = connection.cursor()
 
 # Create the alerts table if needed
