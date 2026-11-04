@@ -25,6 +25,22 @@ def get_recent_alerts(limit=10):
     return alerts
 
 
+def get_alerts_by_severity(rule_level):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+        SELECT * FROM alerts WHERE rule_level = ? ORDER BY timestamp DESC
+    """,
+        (rule_level,),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
 def get_alerts_by_agent(agent_name):
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -32,7 +48,7 @@ def get_alerts_by_agent(agent_name):
 
     cursor.execute(
         """
-        SELECT * FROM alerts WHERE agent_name = ?
+        SELECT * FROM alerts WHERE agent_name = ? ORDER BY timestamp DESC
     """,
         (agent_name,),
     )
@@ -44,25 +60,32 @@ def get_alerts_by_agent(agent_name):
 
 if __name__ == "__main__":
 
-    alerts = get_recent_alerts()
+    # Print statement for recent alerts
+    # alerts = get_recent_alerts()
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
 
+    # Print statement for alerts by agent
+    alerts = get_alerts_by_agent("kali")
     for alert in alerts:
         print("Timestamp:", alert["timestamp"])
         print("Agent:", alert["agent_name"])
         print("Rule ID:", alert["rule_id"])
         print("Severity:", alert["rule_level"])
         print("Description:", alert["description"])
-
         print("-" * 50)
 
-        alerts = get_alerts_by_agent("kali")
-
-    print("Kali alerts:", len(alerts))
-
-    for alert in alerts:
-        print(
-            alert["timestamp"],
-            alert["agent_name"],
-            alert["rule_level"],
-            alert["description"],
-        )
+    # Print statement for severity alerts
+    # alerts = get_alerts_by_severity(3)
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
