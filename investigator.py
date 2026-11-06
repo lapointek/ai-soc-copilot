@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # Project directory and database path
@@ -8,11 +9,8 @@ DB_PATH = PROJECT_DIR / "data" / "alerts.db"
 
 def get_recent_alerts(limit=10):
     connection = sqlite3.connect(DB_PATH)
-
     connection.row_factory = sqlite3.Row
-
     cursor = connection.cursor()
-
     cursor.execute(
         """
         SELECT * FROM alerts ORDER BY timestamp DESC LIMIT ?
@@ -31,7 +29,7 @@ def get_alerts_by_severity(rule_level):
     cursor = connection.cursor()
     cursor.execute(
         """
-        SELECT * FROM alerts WHERE rule_level = ? ORDER BY timestamp DESC
+        SELECT * FROM alerts WHERE rule_level >= ? ORDER BY timestamp DESC
     """,
         (rule_level,),
     )
@@ -58,6 +56,44 @@ def get_alerts_by_agent(agent_name):
     return alerts
 
 
+def get_alerts_by_agent_and_severity(agent_name, min_level):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT * FROM alerts WHERE agent_name = ? AND rule_level >= ? ORDER BY timestamp DESC
+    """,
+        (agent_name, min_level),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
+def get_alerts_from_last_hours(hours):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    current_time = datetime.now(timezone.utc)
+    start_time = current_time - timedelta(hours=hours)
+    start_timestamp = start_time.isoformat()
+
+    cursor.execute(
+        """
+        SELECT * FROM alerts WHERE timestamp >= ? ORDER BY timestamp DESC
+        """,
+        (start_timestamp,),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
@@ -71,14 +107,14 @@ if __name__ == "__main__":
     #     print("-" * 50)
 
     # Print statement for alerts by agent
-    alerts = get_alerts_by_agent("kali")
-    for alert in alerts:
-        print("Timestamp:", alert["timestamp"])
-        print("Agent:", alert["agent_name"])
-        print("Rule ID:", alert["rule_id"])
-        print("Severity:", alert["rule_level"])
-        print("Description:", alert["description"])
-        print("-" * 50)
+    # alerts = get_alerts_by_agent("kali")
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
 
     # Print statement for severity alerts
     # alerts = get_alerts_by_severity(3)
@@ -89,3 +125,21 @@ if __name__ == "__main__":
     #     print("Severity:", alert["rule_level"])
     #     print("Description:", alert["description"])
     #     print("-" * 50)
+
+    # alerts = get_alerts_by_agent_and_severity("kali", 8)
+    # for alert in alerts:
+    #     print(alert["agent_name"], alert["rule_level"], alert["description"])
+
+    # current_time = datetime.now(timezone.utc)
+    # one_hour_ago = current_time - timedelta(hours=1)
+    # print("Current UTC time:", current_time)
+    # print("One hour ago:", one_hour_ago)
+
+    alerts = get_alerts_from_last_hours(168)
+    for alert in alerts:
+        print("Timestamp:", alert["timestamp"])
+        print("Agent:", alert["agent_name"])
+        print("Rule ID:", alert["rule_id"])
+        print("Severity:", alert["rule_level"])
+        print("Description:", alert["description"])
+        print("-" * 50)
