@@ -80,14 +80,31 @@ def get_alerts_from_last_hours(hours):
 
     current_time = datetime.now(timezone.utc)
     start_time = current_time - timedelta(hours=hours)
+    # Convert datetime into a string
     start_timestamp = start_time.isoformat()
 
     cursor.execute(
         """
-        SELECT * FROM alerts WHERE timestamp >= ? ORDER BY timestamp DESC
+        SELECT * FROM alerts WHERE julianday(timestamp) >= julianday(?) ORDER BY timestamp DESC
         """,
         (start_timestamp,),
     )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
+def get_alert_counts_by_agent():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT agent_name, COUNT(*) AS alert_count
+        FROM alerts
+        GROUP BY agent_name
+    """)
 
     alerts = cursor.fetchall()
     connection.close()
@@ -135,11 +152,18 @@ if __name__ == "__main__":
     # print("Current UTC time:", current_time)
     # print("One hour ago:", one_hour_ago)
 
-    alerts = get_alerts_from_last_hours(168)
+    # alerts = get_alerts_from_last_hours(96)
+
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
+
+    alerts = get_alert_counts_by_agent()
     for alert in alerts:
-        print("Timestamp:", alert["timestamp"])
-        print("Agent:", alert["agent_name"])
-        print("Rule ID:", alert["rule_id"])
-        print("Severity:", alert["rule_level"])
-        print("Description:", alert["description"])
-        print("-" * 50)
+        print(alert["agent_name"], alert["alert_count"])
+
+    # print(f"Alerts found: {len(alerts)}")
