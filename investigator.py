@@ -161,6 +161,49 @@ def get_alerts_by_rule(agent_name, rule_id):
     return alerts
 
 
+def get_alert_counts_rule_id():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT rule_id COUNT(*) AS alert_count
+        FROM alerts
+        GROUP BY rule_id
+        ORDER BY alert_count DESC
+    """)
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
+def get_rule_activity_summary(rule_id):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT
+        rule_id,
+        description,
+        COUNT(*) AS alert_count,
+        MIN(timestamp) AS first_seen,
+        MAX(timestamp) AS last_seen
+        FROM alerts
+        WHERE rule_id = ?
+        GROUP BY rule_id, description;
+
+    """,
+        (rule_id,),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
@@ -225,13 +268,28 @@ if __name__ == "__main__":
     #     print("Description:", alert["description"])
     #     print("-" * 50)
 
-    alerts = get_alerts_by_rule("kali", 2904)
+    # alerts = get_alerts_by_rule("kali", 2904)
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
+
+    # alerts = get_alert_counts_rule_id()
+    # for alert in alerts:
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Alert Count:", alert["alert_count"])
+    #     print("-" * 50)
+
+    alerts = get_rule_activity_summary(2904)
     for alert in alerts:
-        print("Timestamp:", alert["timestamp"])
-        print("Agent:", alert["agent_name"])
         print("Rule ID:", alert["rule_id"])
-        print("Severity:", alert["rule_level"])
+        print("Alert Count:", alert["alert_count"])
+        print("First seen:", alert["first_seen"])
+        print("Last seen:", alert["last_seen"])
         print("Description:", alert["description"])
         print("-" * 50)
 
-    print(f"Alerts found: {len(alerts)}")
+    print(f"Total alerts found: {len(alerts)}")

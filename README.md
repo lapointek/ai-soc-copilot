@@ -47,8 +47,8 @@ INDEXER_VERIFY_TLS="False"
 
 ## Run
 
-Execute from project root
+Execute script
 
 ```
-python3 collector.py
+python collector.py
 ```
