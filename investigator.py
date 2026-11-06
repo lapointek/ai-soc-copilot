@@ -141,6 +141,26 @@ def get_alerts_by_agent_and_time(agent_name, minutes):
     return alerts
 
 
+def get_alerts_by_rule(agent_name, rule_id):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT *
+        FROM alerts
+        WHERE agent_name = ? AND rule_id = ?
+        ORDER BY timestamp DESC
+    """,
+        (agent_name, rule_id),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
@@ -196,7 +216,16 @@ if __name__ == "__main__":
     # for alert in alerts:
     #     print(alert["agent_name"], alert["alert_count"])
 
-    alerts = get_alerts_by_agent_and_time("kali", 60)
+    # alerts = get_alerts_by_agent_and_time("kali", 60)
+    # for alert in alerts:
+    #     print("Timestamp:", alert["timestamp"])
+    #     print("Agent:", alert["agent_name"])
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Severity:", alert["rule_level"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
+
+    alerts = get_alerts_by_rule("kali", 2904)
     for alert in alerts:
         print("Timestamp:", alert["timestamp"])
         print("Agent:", alert["agent_name"])
