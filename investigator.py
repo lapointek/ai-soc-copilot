@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from pprint import pprint
 
 # Project directory and database path
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -151,7 +152,7 @@ def get_alerts_by_rule(agent_name, rule_id):
         SELECT *
         FROM alerts
         WHERE agent_name = ? AND rule_id = ?
-        ORDER BY timestamp DESC
+        ORDER BY timestamp ASC
     """,
         (agent_name, rule_id),
     )
@@ -204,30 +205,58 @@ def get_rule_activity_summary(rule_id):
     return alerts
 
 
+def detect_alert_bursts(agent_name, rule_id, window_minutes=5, threshold=10):
+    alerts = get_alerts_by_rule(agent_name, rule_id)
+    if not alerts:
+        return []
+    description = alerts[0]["description"]
+    last_burst_end = None
+    bursts = []
+    timestamps = []
+
+    for alert in alerts:
+        timestamp = datetime.fromisoformat(alert["timestamp"].replace("Z", "+00:00"))
+        timestamps.append(timestamp)
+
+    for window_start in timestamps:
+        window_end = window_start + timedelta(minutes=window_minutes)
+        count = 0
+        window_timestamps = []
+
+        for timestamp in timestamps:
+            if window_start <= timestamp <= window_end:
+                count += 1
+                window_timestamps.append(timestamp)
+
+        if count >= threshold and (
+            last_burst_end is None or window_start > last_burst_end
+        ):
+            print("ALERT BURST DETECTED!")
+            print("Window start:", window_start)
+            print("Alerts found:", count)
+            bursts.append(
+                {
+                    "agent_name": agent_name,
+                    "rule_id": rule_id,
+                    "description": description,
+                    "window_start": window_start,
+                    "window_end": window_end,
+                    "alert_count": count,
+                    "first_seen": min(window_timestamps),
+                    "last_seen": max(window_timestamps),
+                }
+            )
+            last_burst_end = max(window_timestamps)
+
+    print("-" * 50)
+    print("Total timestamps:", len(timestamps))
+    return bursts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
     # alerts = get_recent_alerts()
-    # for alert in alerts:
-    #     print("Timestamp:", alert["timestamp"])
-    #     print("Agent:", alert["agent_name"])
-    #     print("Rule ID:", alert["rule_id"])
-    #     print("Severity:", alert["rule_level"])
-    #     print("Description:", alert["description"])
-    #     print("-" * 50)
-
-    # Print statement for alerts by agent
-    # alerts = get_alerts_by_agent("kali")
-    # for alert in alerts:
-    #     print("Timestamp:", alert["timestamp"])
-    #     print("Agent:", alert["agent_name"])
-    #     print("Rule ID:", alert["rule_id"])
-    #     print("Severity:", alert["rule_level"])
-    #     print("Description:", alert["description"])
-    #     print("-" * 50)
-
-    # Print statement for severity alerts
-    # alerts = get_alerts_by_severity(3)
     # for alert in alerts:
     #     print("Timestamp:", alert["timestamp"])
     #     print("Agent:", alert["agent_name"])
@@ -246,14 +275,6 @@ if __name__ == "__main__":
     # print("One hour ago:", one_hour_ago)
 
     # alerts = get_alerts_from_last_hours(96)
-
-    # for alert in alerts:
-    #     print("Timestamp:", alert["timestamp"])
-    #     print("Agent:", alert["agent_name"])
-    #     print("Rule ID:", alert["rule_id"])
-    #     print("Severity:", alert["rule_level"])
-    #     print("Description:", alert["description"])
-    #     print("-" * 50)
 
     # alerts = get_alert_counts_by_agent()
     # for alert in alerts:
@@ -283,13 +304,18 @@ if __name__ == "__main__":
     #     print("Alert Count:", alert["alert_count"])
     #     print("-" * 50)
 
-    alerts = get_rule_activity_summary(2904)
-    for alert in alerts:
-        print("Rule ID:", alert["rule_id"])
-        print("Alert Count:", alert["alert_count"])
-        print("First seen:", alert["first_seen"])
-        print("Last seen:", alert["last_seen"])
-        print("Description:", alert["description"])
-        print("-" * 50)
+    # alerts = get_rule_activity_summary(2904)
+    # for alert in alerts:
+    #     print("Rule ID:", alert["rule_id"])
+    #     print("Alert Count:", alert["alert_count"])
+    #     print("First seen:", alert["first_seen"])
+    #     print("Last seen:", alert["last_seen"])
+    #     print("Description:", alert["description"])
+    #     print("-" * 50)
 
-    print(f"Total alerts found: {len(alerts)}")
+    bursts = detect_alert_bursts("kali", 2904)
+
+    for burst in bursts:
+        print(burst)
+
+    # print(f"Total alerts found: {len(alerts)}")
