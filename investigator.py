@@ -205,12 +205,15 @@ def get_rule_activity_summary(rule_id):
     return alerts
 
 
-def detect_alert_bursts(agent_name, rule_id, window_minutes=5, threshold=10):
+def detect_alert_bursts(
+    agent_name, rule_id, window_minutes=5, threshold=10, gap_tolerance=10
+):
     alerts = get_alerts_by_rule(agent_name, rule_id)
     if not alerts:
         return []
     description = alerts[0]["description"]
     last_burst_end = None
+    gap = None
     bursts = []
     timestamps = []
 
@@ -224,6 +227,9 @@ def detect_alert_bursts(agent_name, rule_id, window_minutes=5, threshold=10):
         window_timestamps = []
 
         for timestamp in timestamps:
+            if last_burst_end is not None:
+                gap = (window_start - last_burst_end).total_seconds()
+
             if window_start <= timestamp <= window_end:
                 count += 1
                 window_timestamps.append(timestamp)
@@ -246,7 +252,7 @@ def detect_alert_bursts(agent_name, rule_id, window_minutes=5, threshold=10):
                     "last_seen": max(window_timestamps),
                 }
             )
-            last_burst_end = max(window_timestamps)
+            last_burst_end = bursts[-1]["last_seen"]
 
     print("-" * 50)
     print("Total timestamps:", len(timestamps))
@@ -316,6 +322,6 @@ if __name__ == "__main__":
     bursts = detect_alert_bursts("kali", 2904)
 
     for burst in bursts:
-        print(burst)
+        print(burst["first_seen"], burst["last_seen"], burst["alert_count"])
 
     # print(f"Total alerts found: {len(alerts)}")
