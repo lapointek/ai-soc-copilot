@@ -225,34 +225,49 @@ def detect_alert_bursts(
         window_end = window_start + timedelta(minutes=window_minutes)
         count = 0
         window_timestamps = []
+        if last_burst_end is not None:
+            gap = (window_start - last_burst_end).total_seconds()
 
         for timestamp in timestamps:
-            if last_burst_end is not None:
-                gap = (window_start - last_burst_end).total_seconds()
-
             if window_start <= timestamp <= window_end:
                 count += 1
                 window_timestamps.append(timestamp)
 
-        if count >= threshold and (
-            last_burst_end is None or window_start > last_burst_end
-        ):
-            print("ALERT BURST DETECTED!")
-            print("Window start:", window_start)
-            print("Alerts found:", count)
-            bursts.append(
-                {
-                    "agent_name": agent_name,
-                    "rule_id": rule_id,
-                    "description": description,
-                    "window_start": window_start,
-                    "window_end": window_end,
-                    "alert_count": count,
-                    "first_seen": min(window_timestamps),
-                    "last_seen": max(window_timestamps),
-                }
-            )
-            last_burst_end = bursts[-1]["last_seen"]
+        if count >= threshold:
+            if last_burst_end is None:
+                bursts.append(
+                    {
+                        "agent_name": agent_name,
+                        "rule_id": rule_id,
+                        "description": description,
+                        "window_start": window_start,
+                        "window_end": window_end,
+                        "alert_count": count,
+                        "first_seen": min(window_timestamps),
+                        "last_seen": max(window_timestamps),
+                    }
+                )
+                last_burst_end = bursts[-1]["last_seen"]
+
+            elif gap <= gap_tolerance:
+                bursts[-1]["last_seen"] = max(window_timestamps)
+                bursts[-1]["window_end"] = max(bursts[-1]["window_end"], window_end)
+                last_burst_end = bursts[-1]["last_seen"]
+
+            else:
+                bursts.append(
+                    {
+                        "agent_name": agent_name,
+                        "rule_id": rule_id,
+                        "description": description,
+                        "window_start": window_start,
+                        "window_end": window_end,
+                        "alert_count": count,
+                        "first_seen": min(window_timestamps),
+                        "last_seen": max(window_timestamps),
+                    }
+                )
+                last_burst_end = bursts[-1]["last_seen"]
 
     print("-" * 50)
     print("Total timestamps:", len(timestamps))
@@ -322,6 +337,12 @@ if __name__ == "__main__":
     bursts = detect_alert_bursts("kali", 2904)
 
     for burst in bursts:
-        print(burst["first_seen"], burst["last_seen"], burst["alert_count"])
+        print(
+            burst["alert_count"],
+            burst["rule_id"],
+            burst["description"],
+            burst["first_seen"],
+            burst["last_seen"],
+        )
 
     # print(f"Total alerts found: {len(alerts)}")
