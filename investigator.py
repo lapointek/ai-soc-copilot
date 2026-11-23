@@ -219,24 +219,32 @@ def detect_alert_bursts(
 
     for alert in alerts:
         timestamp = datetime.fromisoformat(alert["timestamp"].replace("Z", "+00:00"))
-        timestamps.append(timestamp)
+        alert_key = alert["alert_key"]
+        timestamps.append({"timestamp": timestamp, "alert_key": alert_key})
 
-    for window_start in timestamps:
+    for alert_data in timestamps:
+        window_start = alert_data["timestamp"]
         window_end = window_start + timedelta(minutes=window_minutes)
         count = 0
         window_timestamps = []
+        windows_alert_keys = []
         if last_burst_end is not None:
             gap = (window_start - last_burst_end).total_seconds()
 
-        for timestamp in timestamps:
+        for window_alert in timestamps:
+            timestamp = window_alert["timestamp"]
+            alert_key = window_alert["alert_key"]
+
             if window_start <= timestamp <= window_end:
                 count += 1
                 window_timestamps.append(timestamp)
+                windows_alert_keys.append(alert_key)
 
         if count >= threshold:
             if last_burst_end is None:
                 bursts.append(
                     {
+                        "alert_keys": set(windows_alert_keys),
                         "agent_name": agent_name,
                         "rule_id": rule_id,
                         "description": description,
@@ -250,6 +258,8 @@ def detect_alert_bursts(
                 last_burst_end = bursts[-1]["last_seen"]
 
             elif gap <= gap_tolerance:
+                bursts[-1]["alert_keys"].update(windows_alert_keys)
+                bursts[-1]["alert_count"] = len(bursts[-1]["alert_keys"])
                 bursts[-1]["last_seen"] = max(window_timestamps)
                 bursts[-1]["window_end"] = max(bursts[-1]["window_end"], window_end)
                 last_burst_end = bursts[-1]["last_seen"]
@@ -257,6 +267,7 @@ def detect_alert_bursts(
             else:
                 bursts.append(
                     {
+                        "alert_keys": set(windows_alert_keys),
                         "agent_name": agent_name,
                         "rule_id": rule_id,
                         "description": description,
