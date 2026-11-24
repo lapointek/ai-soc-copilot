@@ -287,6 +287,31 @@ def detect_alert_bursts(
     return bursts
 
 
+def get_alerts_between(agent_name, start_time, end_time):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    start_time = start_time.isoformat()
+    end_time = end_time.isoformat()
+
+    cursor.execute(
+        """
+        SELECT *
+        FROM alerts
+        WHERE agent_name = ?
+        AND timestamp >= ?
+        AND timestamp <= ?
+        ORDER BY timestamp DESC
+    """,
+        (agent_name, start_time, end_time),
+    )
+
+    alerts = cursor.fetchall()
+    connection.close()
+    return alerts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
@@ -347,14 +372,23 @@ if __name__ == "__main__":
     #     print("Description:", alert["description"])
     #     print("-" * 50)
 
-    bursts = detect_alert_bursts("kali", 2904)
+    # bursts = detect_alert_bursts("kali", 2904)
 
-    for burst in bursts:
-        print("Rule ID:", burst["rule_id"])
-        print("Alert Count:", burst["alert_count"])
-        print("Description:", burst["description"])
-        print("First Seen:", burst["first_seen"])
-        print("Last Seen:", burst["last_seen"])
-        print("-" * 50)
+    # for burst in bursts:
+    #     print("Rule ID:", burst["rule_id"])
+    #     print("Alert Count:", burst["alert_count"])
+    #     print("Description:", burst["description"])
+    #     print("First Seen:", burst["first_seen"])
+    #     print("Last Seen:", burst["last_seen"])
+    #     print("-" * 50)
 
-    # print(f"Total alerts found: {len(alerts)}")
+    alerts = get_alerts_between(
+        "kali",
+        datetime.fromisoformat("2026-11-02T22:22:02.189+00:00"),
+        datetime.fromisoformat("2026-11-02T22:27:36.265+00:00"),
+    )
+
+    for alert in alerts:
+        print("Rule ID:", alert["rule_id"])
+
+    print(f"Total alerts found: {len(alerts)}")
