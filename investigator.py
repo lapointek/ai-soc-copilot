@@ -250,7 +250,7 @@ def detect_alert_bursts(
                         "description": description,
                         "window_start": window_start,
                         "window_end": window_end,
-                        "alert_count": count,
+                        "alert_count": len(set(windows_alert_keys)),
                         "first_seen": min(window_timestamps),
                         "last_seen": max(window_timestamps),
                     }
@@ -260,7 +260,9 @@ def detect_alert_bursts(
             elif gap <= gap_tolerance:
                 bursts[-1]["alert_keys"].update(windows_alert_keys)
                 bursts[-1]["alert_count"] = len(bursts[-1]["alert_keys"])
-                bursts[-1]["last_seen"] = max(window_timestamps)
+                bursts[-1]["last_seen"] = max(
+                    bursts[-1]["last_seen"], max(window_timestamps)
+                )
                 bursts[-1]["window_end"] = max(bursts[-1]["window_end"], window_end)
                 last_burst_end = bursts[-1]["last_seen"]
 
@@ -273,7 +275,7 @@ def detect_alert_bursts(
                         "description": description,
                         "window_start": window_start,
                         "window_end": window_end,
-                        "alert_count": count,
+                        "alert_count": len(set(windows_alert_keys)),
                         "first_seen": min(window_timestamps),
                         "last_seen": max(window_timestamps),
                     }
@@ -348,12 +350,11 @@ if __name__ == "__main__":
     bursts = detect_alert_bursts("kali", 2904)
 
     for burst in bursts:
-        print(
-            burst["alert_count"],
-            burst["rule_id"],
-            burst["description"],
-            burst["first_seen"],
-            burst["last_seen"],
-        )
+        print("Rule ID:", burst["rule_id"])
+        print("Alert Count:", burst["alert_count"])
+        print("Description:", burst["description"])
+        print("First Seen:", burst["first_seen"])
+        print("Last Seen:", burst["last_seen"])
+        print("-" * 50)
 
     # print(f"Total alerts found: {len(alerts)}")
