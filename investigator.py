@@ -312,6 +312,20 @@ def get_alerts_between(agent_name, start_time, end_time):
     return alerts
 
 
+def group_alerts_by_rule(alerts):
+    grouped = {}
+
+    for alert in alerts:
+        rule_id = alert["rule_id"]
+        if rule_id in grouped:
+            grouped[rule_id].append(alert)
+        else:
+            grouped[rule_id] = [alert]
+
+    alerts = cursor.fetchall()
+    return alerts
+
+
 if __name__ == "__main__":
 
     # Print statement for recent alerts
@@ -388,7 +402,17 @@ if __name__ == "__main__":
         datetime.fromisoformat("2026-11-02T22:27:36.265+00:00"),
     )
 
-    for alert in alerts:
+    # for alert in alerts:
+    #     print("Rule ID:", alert["rule_id"])
+
+    grouped_alerts = group_alerts_by_rule(alerts)
+
+    for alert in grouped_alerts:
         print("Rule ID:", alert["rule_id"])
+        print("Alert Count:", len(alert["rule_id"]))
+        print("Description:", alert["description"])
+        print("Timestamp:", alert["timestamp"])
+
+        print("-" * 50)
 
     print(f"Total alerts found: {len(alerts)}")
