@@ -322,8 +322,7 @@ def group_alerts_by_rule(alerts):
         else:
             grouped[rule_id] = [alert]
 
-    alerts = cursor.fetchall()
-    return alerts
+    return grouped
 
 
 if __name__ == "__main__":
@@ -407,11 +406,10 @@ if __name__ == "__main__":
 
     grouped_alerts = group_alerts_by_rule(alerts)
 
-    for alert in grouped_alerts:
-        print("Rule ID:", alert["rule_id"])
-        print("Alert Count:", len(alert["rule_id"]))
-        print("Description:", alert["description"])
-        print("Timestamp:", alert["timestamp"])
+    for rule_id, alerts in grouped_alerts.items():
+        print("Rule ID:", rule_id)
+        print("Alert Count:", len(alerts))
+        print("Description:", alerts[0]["description"])
 
         print("-" * 50)
 
