@@ -411,6 +411,10 @@ if __name__ == "__main__":
         print("Alert Count:", len(alerts))
         print("Description:", alerts[0]["description"])
 
+        levels = [alert["rule_level"] for alert in alerts]
+        highest_severity = max(levels)
+        print("Highest Severity:", highest_severity)
+
         print("-" * 50)
 
     print(f"Total alerts found: {len(alerts)}")
