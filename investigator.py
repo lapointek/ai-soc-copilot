@@ -433,17 +433,32 @@ if __name__ == "__main__":
     #     print("-" * 50)
 
     investigations = investigate_alerts("kali", 2904)
-    for investigation in investigations:
+    for i, investigation in enumerate(investigations, start=1):
+        burst = investigation["burst"]
+        print("=" * 50)
+        print(f"INVESTIGATION {i}")
+        print("=" * 50)
+
+        print("\nPRIMARY BURST")
+        print("Primary Rule:", burst["rule_id"])
+        print("Description:", burst["description"])
+        print("Alert Count:", burst["alert_count"])
+        print("Burst Alert Count:", burst["alert_count"])
+        print("First Seen:", burst["first_seen"])
+        print("Last Seen:", burst["last_seen"])
+
+        print("\nRELATED RULES")
+        print("-" * 50)
+
         for rule in investigation["correlated_rules"]:
-            print("Rule ID:", rule["rule_id"])
+            print("Related Rule:", rule["rule_id"])
             print("Description:", rule["description"])
             print("Alert Count:", rule["alert_count"])
             print("Highest Severity:", rule["highest_severity"])
             print("First Seen:", rule["first_seen"])
             print("Last Seen:", rule["last_seen"])
+
             print("-" * 50)
 
-    print("Primary Rule:", investigation["burst"]["rule_id"])
-    print("Burst Alert Count:", investigation["burst"]["alert_count"])
     print("Number of investigations:", len(investigations))
     # print(f"Total alerts found: {len(alerts)}")
