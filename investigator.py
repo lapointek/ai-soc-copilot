@@ -316,7 +316,7 @@ def group_alerts_by_rule(alerts):
     grouped = {}
 
     for alert in alerts:
-        rule_id = alert["rule_id"]
+        rule_id = int(alert["rule_id"])
         if rule_id in grouped:
             grouped[rule_id].append(alert)
         else:
@@ -328,6 +328,8 @@ def group_alerts_by_rule(alerts):
 def investigate_alerts(agent_name, rule_id):
     bursts = detect_alert_bursts(agent_name, rule_id)
     investigations = []
+    related_rules = {2904: [2901, 2902]}
+
     for burst in bursts:
         alerts = get_alerts_between(
             burst["agent_name"], burst["first_seen"], burst["last_seen"]
@@ -335,31 +337,36 @@ def investigate_alerts(agent_name, rule_id):
         grouped_alerts = group_alerts_by_rule(alerts)
         correlation_results = []
 
+        supporting_rule_ids = related_rules.get(burst["rule_id"], [])
+
         for rule_id, alerts in grouped_alerts.items():
-            description = alerts[0]["description"]
-            print("Rule ID:", rule_id)
-            print("Alert Count:", len(alerts))
-            print("Description:", description)
+            if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids:
 
-            levels = [alert["rule_level"] for alert in alerts]
-            highest_severity = max(levels)
-            print("Highest Severity:", highest_severity)
+                description = alerts[0]["description"]
+                # print("Rule ID:", rule_id)
+                # print("Alert Count:", len(alerts))
+                # print("Description:", description)
 
-            timestamps = [alert["timestamp"] for alert in alerts]
-            first_seen = min(timestamps)
-            last_seen = max(timestamps)
-            print("First Seen:", first_seen)
-            print("Last Seen:", last_seen)
-            correlation_results.append(
-                {
-                    "rule_id": rule_id,
-                    "highest_severity": highest_severity,
-                    "alert_count": len(alerts),
-                    "description": description,
-                    "first_seen": first_seen,
-                    "last_seen": last_seen,
-                }
-            )
+                levels = [alert["rule_level"] for alert in alerts]
+                highest_severity = max(levels)
+                # print("Highest Severity:", highest_severity)
+
+                timestamps = [alert["timestamp"] for alert in alerts]
+                first_seen = min(timestamps)
+                last_seen = max(timestamps)
+                # print("First Seen:", first_seen)
+                # print("Last Seen:", last_seen)
+                correlation_results.append(
+                    {
+                        "rule_id": rule_id,
+                        "highest_severity": highest_severity,
+                        "alert_count": len(alerts),
+                        "description": description,
+                        "first_seen": first_seen,
+                        "last_seen": last_seen,
+                    }
+                )
+                # print("-" * 50)
         investigations.append({"burst": burst, "correlated_rules": correlation_results})
 
     return investigations
@@ -427,10 +434,16 @@ if __name__ == "__main__":
 
     investigations = investigate_alerts("kali", 2904)
     for investigation in investigations:
-        print("Burst Rule:", investigation["burst"]["rule_id"])
-        print("Burst Alert Count:", investigation["burst"]["alert_count"])
-        print("Correlated Rules:", investigation["correlated_rules"])
-        print("-" * 50)
+        for rule in investigation["correlated_rules"]:
+            print("Rule ID:", rule["rule_id"])
+            print("Description:", rule["description"])
+            print("Alert Count:", rule["alert_count"])
+            print("Highest Severity:", rule["highest_severity"])
+            print("First Seen:", rule["first_seen"])
+            print("Last Seen:", rule["last_seen"])
+            print("-" * 50)
 
+    print("Primary Rule:", investigation["burst"]["rule_id"])
+    print("Burst Alert Count:", investigation["burst"]["alert_count"])
     print("Number of investigations:", len(investigations))
     # print(f"Total alerts found: {len(alerts)}")
