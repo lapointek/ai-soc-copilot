@@ -1,4 +1,5 @@
 import sqlite3
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from pprint import pprint
@@ -338,24 +339,79 @@ def investigate_alerts(agent_name, rule_id):
         correlation_results = []
 
         supporting_rule_ids = related_rules.get(burst["rule_id"], [])
-
+        packages_by_rule = {}
         for rule_id, alerts in grouped_alerts.items():
+
+            matching_packages = (
+                packages_by_rule.get(2901, {}).keys()
+                & packages_by_rule.get(2902, {}).keys()
+            )
+
+            for package in matching_packages:
+                alerts_2901 = packages_by_rule[2901][package]
+                alerts_2902 = packages_by_rule[2902][package]
+
+                for alert in alerts_2901:
+                    raw_alert = json.loads(alert["raw_json"])
+                    version = raw_alert["data"].get("version")
+                    architecture = raw_alert["data"].get("arch")
+
+                    print(f"  Rule: 2901")
+                    print(f"  Status: {raw_alert['data'].get('dpkg_status')}")
+                    print(f"  Package: {raw_alert['data'].get('package')}")
+                    print(f"  Version: {raw_alert['data'].get('version')}")
+                    print(f"  Architecture: {raw_alert['data'].get('arch')}")
+                    print(f"  Timestamp: {raw_alert['@timestamp']}")
+                    print("-" * 50)
+
+                for alert in alerts_2902:
+                    raw_alert = json.loads(alert["raw_json"])
+                    version = raw_alert["data"].get("version")
+                    architecture = raw_alert["data"].get("arch")
+
+                    print(f"  Rule: 2902")
+                    print(f"  Status: {raw_alert['data'].get('dpkg_status')}")
+                    print(f"  Package: {raw_alert['data'].get('package')}")
+                    print(f"  Version: {raw_alert['data'].get('version')}")
+                    print(f"  Architecture: {raw_alert['data'].get('arch')}")
+                    print(f"  Timestamp: {raw_alert['@timestamp']}")
+                    print("-" * 50)
+
+            packages = {}
             if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids:
+                for alert in alerts:
+                    raw_alert = json.loads(alert["raw_json"])
+                    package = raw_alert["data"].get("package")
+
+                    if package:
+                        if package not in packages:
+                            packages[package] = []
+
+                        packages[package].append(alert)
+
+                packages_by_rule[rule_id] = packages
+
+                # print(
+                #     "2901 & 2902:",
+                #     packages_by_rule.get(2901, {}).keys()
+                #     & packages_by_rule.get(2902, {}).keys(),
+                # )
+                # print(
+                #     "2902 & 2904:",
+                #     packages_by_rule.get(2902, {}).keys()
+                #     & packages_by_rule.get(2904, {}).keys(),
+                # )
+
+                # for package, package_alerts in packages.items():
+                #     print(f"  Package: {package}")
+                #     print(f"  Number of alerts: {len(package_alerts)}")
 
                 description = alerts[0]["description"]
-                # print("Rule ID:", rule_id)
-                # print("Alert Count:", len(alerts))
-                # print("Description:", description)
-
                 levels = [alert["rule_level"] for alert in alerts]
                 highest_severity = max(levels)
-                # print("Highest Severity:", highest_severity)
-
                 timestamps = [alert["timestamp"] for alert in alerts]
                 first_seen = min(timestamps)
                 last_seen = max(timestamps)
-                # print("First Seen:", first_seen)
-                # print("Last Seen:", last_seen)
                 correlation_results.append(
                     {
                         "rule_id": rule_id,
@@ -366,7 +422,7 @@ def investigate_alerts(agent_name, rule_id):
                         "last_seen": last_seen,
                     }
                 )
-                # print("-" * 50)
+
         investigations.append({"burst": burst, "correlated_rules": correlation_results})
 
     return investigations
@@ -451,6 +507,8 @@ if __name__ == "__main__":
         print("-" * 50)
 
         for rule in investigation["correlated_rules"]:
+            if rule["rule_id"] == burst["rule_id"]:
+                continue
             print("Related Rule:", rule["rule_id"])
             print("Description:", rule["description"])
             print("Alert Count:", rule["alert_count"])
@@ -462,3 +520,8 @@ if __name__ == "__main__":
 
     print("Number of investigations:", len(investigations))
     # print(f"Total alerts found: {len(alerts)}")
+    alerts = get_alerts_by_rule("kali", 2901)
+
+    # if alerts:
+    #     sample_alert = json.loads(alerts[0]["raw_json"])
+    #     print(json.dumps(sample_alert, indent=4))
