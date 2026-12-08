@@ -380,17 +380,6 @@ def investigate_alerts(agent_name, rule_id):
 
             for package in matching_packages:
 
-                closest_difference = None
-                for timestamp_2901 in timestamps_2901:
-                    for timestamp_2902 in timestamps_2902:
-                        difference = abs(
-                            timestamp_2901 - timestamp_2902
-                        ).total_seconds()
-                        if closest_difference is None:
-                            closest_difference = difference
-                        elif difference < closest_difference:
-                            closest_difference = difference
-
                 versions_2901 = set()
                 versions_2902 = set()
                 architectures_2901 = set()
@@ -428,20 +417,32 @@ def investigate_alerts(agent_name, rule_id):
                     if architecture:
                         architectures_2902.add(architecture)
 
+                closest_difference = None
+                closest_pair = None
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
-
                 if timestamps_2901 and timestamps_2902:
-                    first_2901 = min(timestamps_2901)
-                    first_2902 = min(timestamps_2902)
+                    for timestamp_2901 in timestamps_2901:
+                        for timestamp_2902 in timestamps_2902:
+                            difference = abs(
+                                timestamp_2901 - timestamp_2902
+                            ).total_seconds()
+                            if closest_difference is None:
+                                closest_difference = difference
+                                closest_pair = (timestamp_2901, timestamp_2902)
+                            elif difference < closest_difference:
+                                closest_difference = difference
+                                closest_pair = (timestamp_2901, timestamp_2902)
 
-                    time_difference = abs((first_2902 - first_2901).total_seconds())
-
-                    print(f"Package: {package}")
-                    print("Matching versions:", matching_versions)
-                    print("Matching architecture:", matching_architecture)
-                    print("Time difference:", time_difference, "seconds")
-                    print("-" * 50)
+                    if closest_pair is not None:
+                        first_timestamp, second_timestamp = closest_pair
+                        print(f"Package: {package}")
+                        print(f"Closest time difference: {closest_difference}")
+                        print(f"Rule 2901 timestamp: {first_timestamp}")
+                        print(f"Rule 2902 timestamp: {second_timestamp}")
+                        print("Matching versions:", matching_versions)
+                        print("Matching architecture:", matching_architecture)
+                        print("-" * 50)
 
         investigations.append({"burst": burst, "correlated_rules": correlation_results})
 
