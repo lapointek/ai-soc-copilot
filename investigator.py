@@ -339,46 +339,12 @@ def investigate_alerts(agent_name, rule_id):
         correlation_results = []
 
         supporting_rule_ids = related_rules.get(burst["rule_id"], [])
+
         packages_by_rule = {}
+
         for rule_id, alerts in grouped_alerts.items():
-
-            matching_packages = (
-                packages_by_rule.get(2901, {}).keys()
-                & packages_by_rule.get(2902, {}).keys()
-            )
-
-            for package in matching_packages:
-                alerts_2901 = packages_by_rule[2901][package]
-                alerts_2902 = packages_by_rule[2902][package]
-
-                for alert in alerts_2901:
-                    raw_alert = json.loads(alert["raw_json"])
-                    version = raw_alert["data"].get("version")
-                    architecture = raw_alert["data"].get("arch")
-
-                    print(f"  Rule: 2901")
-                    print(f"  Status: {raw_alert['data'].get('dpkg_status')}")
-                    print(f"  Package: {raw_alert['data'].get('package')}")
-                    print(f"  Version: {raw_alert['data'].get('version')}")
-                    print(f"  Architecture: {raw_alert['data'].get('arch')}")
-                    print(f"  Timestamp: {raw_alert['@timestamp']}")
-                    print("-" * 50)
-
-                for alert in alerts_2902:
-                    raw_alert = json.loads(alert["raw_json"])
-                    version = raw_alert["data"].get("version")
-                    architecture = raw_alert["data"].get("arch")
-
-                    print(f"  Rule: 2902")
-                    print(f"  Status: {raw_alert['data'].get('dpkg_status')}")
-                    print(f"  Package: {raw_alert['data'].get('package')}")
-                    print(f"  Version: {raw_alert['data'].get('version')}")
-                    print(f"  Architecture: {raw_alert['data'].get('arch')}")
-                    print(f"  Timestamp: {raw_alert['@timestamp']}")
-                    print("-" * 50)
-
-            packages = {}
             if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids:
+                packages = {}
                 for alert in alerts:
                     raw_alert = json.loads(alert["raw_json"])
                     package = raw_alert["data"].get("package")
@@ -390,21 +356,6 @@ def investigate_alerts(agent_name, rule_id):
                         packages[package].append(alert)
 
                 packages_by_rule[rule_id] = packages
-
-                # print(
-                #     "2901 & 2902:",
-                #     packages_by_rule.get(2901, {}).keys()
-                #     & packages_by_rule.get(2902, {}).keys(),
-                # )
-                # print(
-                #     "2902 & 2904:",
-                #     packages_by_rule.get(2902, {}).keys()
-                #     & packages_by_rule.get(2904, {}).keys(),
-                # )
-
-                # for package, package_alerts in packages.items():
-                #     print(f"  Package: {package}")
-                #     print(f"  Number of alerts: {len(package_alerts)}")
 
                 description = alerts[0]["description"]
                 levels = [alert["rule_level"] for alert in alerts]
@@ -422,6 +373,75 @@ def investigate_alerts(agent_name, rule_id):
                         "last_seen": last_seen,
                     }
                 )
+                matching_packages = (
+                    packages_by_rule.get(2901, {}).keys()
+                    & packages_by_rule.get(2902, {}).keys()
+                )
+
+            for package in matching_packages:
+
+                closest_difference = None
+                for timestamp_2901 in timestamps_2901:
+                    for timestamp_2902 in timestamps_2902:
+                        difference = abs(
+                            timestamp_2901 - timestamp_2902
+                        ).total_seconds()
+                        if closest_difference is None:
+                            closest_difference = difference
+                        elif difference < closest_difference:
+                            closest_difference = difference
+
+                versions_2901 = set()
+                versions_2902 = set()
+                architectures_2901 = set()
+                architectures_2902 = set()
+                alerts_2901 = packages_by_rule[2901][package]
+                alerts_2902 = packages_by_rule[2902][package]
+
+                timestamps_2901 = []
+                for alert in alerts_2901:
+                    raw_alert = json.loads(alert["raw_json"])
+                    timestamp = datetime.fromisoformat(
+                        raw_alert["@timestamp"].replace("Z", "+00:00")
+                    )
+                    timestamps_2901.append(timestamp)
+                    version = raw_alert["data"].get("version")
+                    architecture = raw_alert["data"].get("arch")
+
+                    if version and version != "<none>":
+                        versions_2901.add(version)
+                    if architecture:
+                        architectures_2901.add(architecture)
+
+                timestamps_2902 = []
+                for alert in alerts_2902:
+                    raw_alert = json.loads(alert["raw_json"])
+                    timestamp = datetime.fromisoformat(
+                        raw_alert["@timestamp"].replace("Z", "+00:00")
+                    )
+                    timestamps_2902.append(timestamp)
+                    version = raw_alert["data"].get("version")
+                    architecture = raw_alert["data"].get("arch")
+
+                    if version and version != "<none>":
+                        versions_2902.add(version)
+                    if architecture:
+                        architectures_2902.add(architecture)
+
+                matching_versions = versions_2901 & versions_2902
+                matching_architecture = architectures_2901 & architectures_2902
+
+                if timestamps_2901 and timestamps_2902:
+                    first_2901 = min(timestamps_2901)
+                    first_2902 = min(timestamps_2902)
+
+                    time_difference = abs((first_2902 - first_2901).total_seconds())
+
+                    print(f"Package: {package}")
+                    print("Matching versions:", matching_versions)
+                    print("Matching architecture:", matching_architecture)
+                    print("Time difference:", time_difference, "seconds")
+                    print("-" * 50)
 
         investigations.append({"burst": burst, "correlated_rules": correlation_results})
 
