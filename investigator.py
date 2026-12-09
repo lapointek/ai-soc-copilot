@@ -329,6 +329,7 @@ def group_alerts_by_rule(alerts):
 def investigate_alerts(agent_name, rule_id):
     bursts = detect_alert_bursts(agent_name, rule_id)
     investigations = []
+    max_time_difference = 300
     related_rules = {2904: [2901, 2902]}
 
     for burst in bursts:
@@ -421,6 +422,7 @@ def investigate_alerts(agent_name, rule_id):
                 closest_pair = None
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
+                print(package, versions_2901, versions_2902)
                 if timestamps_2901 and timestamps_2902:
                     for timestamp_2901 in timestamps_2901:
                         for timestamp_2902 in timestamps_2902:
@@ -435,14 +437,17 @@ def investigate_alerts(agent_name, rule_id):
                                 closest_pair = (timestamp_2901, timestamp_2902)
 
                     if closest_pair is not None:
-                        first_timestamp, second_timestamp = closest_pair
-                        print(f"Package: {package}")
-                        print(f"Closest time difference: {closest_difference}")
-                        print(f"Rule 2901 timestamp: {first_timestamp}")
-                        print(f"Rule 2902 timestamp: {second_timestamp}")
-                        print("Matching versions:", matching_versions)
-                        print("Matching architecture:", matching_architecture)
-                        print("-" * 50)
+                        if closest_difference <= max_time_difference:
+                            if matching_architecture:
+                                first_timestamp, second_timestamp = closest_pair
+                                print(f"Package: {package}")
+                                print(f"Closest time difference: {closest_difference}")
+                                print(f"Rule 2901 timestamp: {first_timestamp}")
+                                print(f"Rule 2902 timestamp: {second_timestamp}")
+                                print("Matching versions:", matching_versions)
+                                print("Matching architecture:", matching_architecture)
+                                print("-" * 50)
+                            print(package, versions_2901, versions_2902)
 
         investigations.append({"burst": burst, "correlated_rules": correlation_results})
 
