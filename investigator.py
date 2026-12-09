@@ -422,6 +422,10 @@ def investigate_alerts(agent_name, rule_id):
                 closest_difference = None
                 closest_pair = None
                 version_match = None
+                confidence = None
+                reason = None
+                # versions_2901 = {"2.0.2"}
+                # versions_2902 = set()
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
                 if timestamps_2901 and timestamps_2902:
@@ -447,6 +451,29 @@ def investigate_alerts(agent_name, rule_id):
                                         version_match = False
                                 else:
                                     version_match = None
+
+                                if (
+                                    version_match is True
+                                    and matching_architecture
+                                    and closest_difference <= max_time_difference
+                                ):
+                                    confidence = "High"
+                                elif (
+                                    version_match is None
+                                    and matching_architecture
+                                    and closest_difference <= max_time_difference
+                                ):
+                                    confidence = "Medium"
+                                else:
+                                    confidence = "Low"
+
+                                if confidence == "High":
+                                    reason = "Package names match. Architecture matches. Versions match. Alerts occurred within five minutes."
+                                elif confidence == "Medium":
+                                    reason = "Package and architecture match; timestamps are within five minutes, but version information is unavailable."
+                                else:
+                                    reason = "Something doesn't meet our correlation criteria."
+
                             correlation.append(
                                 {
                                     "package": package,
@@ -463,8 +490,11 @@ def investigate_alerts(agent_name, rule_id):
                                         if versions_2902
                                         else "Unavailable"
                                     ),
+                                    "confidence": confidence,
+                                    "reason": reason,
                                 }
                             )
+
         investigations.append(
             {
                 "burst": burst,
@@ -557,7 +587,9 @@ if __name__ == "__main__":
             if package_data["version_match"] is None:
                 print("Version Match: Unable to verify")
             else:
-                print("Version:", package_data["version_match"])
+                print("Version Match:", package_data["version_match"])
+            print("Confidence:", package_data["confidence"])
+            print("Reason:", package_data["reason"])
             print("-" * 50)
 
         print("=" * 50)
