@@ -421,6 +421,7 @@ def investigate_alerts(agent_name, rule_id):
 
                 closest_difference = None
                 closest_pair = None
+                version_match = None
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
                 if timestamps_2901 and timestamps_2902:
@@ -444,16 +445,14 @@ def investigate_alerts(agent_name, rule_id):
                                         version_match = True
                                     else:
                                         version_match = False
-                            else:
-                                version_match = None
+                                else:
+                                    version_match = None
                             correlation.append(
                                 {
                                     "package": package,
                                     "time_difference": closest_difference,
                                     "architecture": matching_architecture,
-                                    "version_match": (
-                                        matching_versions if matching_versions else None
-                                    ),
+                                    "version_match": version_match,
                                 }
                             )
         investigations.append(
