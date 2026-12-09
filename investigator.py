@@ -453,6 +453,16 @@ def investigate_alerts(agent_name, rule_id):
                                     "time_difference": closest_difference,
                                     "architecture": matching_architecture,
                                     "version_match": version_match,
+                                    "versions_2901": (
+                                        versions_2901
+                                        if versions_2901
+                                        else "Unavailable"
+                                    ),
+                                    "versions_2902": (
+                                        versions_2902
+                                        if versions_2902
+                                        else "Unavailable"
+                                    ),
                                 }
                             )
         investigations.append(
@@ -533,10 +543,21 @@ if __name__ == "__main__":
         print("\nCORRELATED PACKAGES")
         print("-" * 50)
         for package_data in package_correlations:
+            versions_2901 = package_data["versions_2901"]
+            versions_2902 = package_data["versions_2902"]
             print("Package:", package_data["package"])
             print("Time Difference:", package_data["time_difference"])
             print("Architecture:", ", ".join(package_data["architecture"]))
-            print("Version:", package_data["version_match"])
+            if isinstance(versions_2901, set):
+                versions_2901 = ", ".join(sorted(versions_2901))
+            if isinstance(versions_2902, set):
+                versions_2902 = ", ".join(sorted(versions_2902))
+            print("Rule 2901 Version:", versions_2901)
+            print("Rule 2902 Version:", versions_2902)
+            if package_data["version_match"] is None:
+                print("Version Match: Unable to verify")
+            else:
+                print("Version:", package_data["version_match"])
             print("-" * 50)
 
         print("=" * 50)
