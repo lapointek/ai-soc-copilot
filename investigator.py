@@ -379,6 +379,7 @@ def investigate_alerts(agent_name, rule_id):
                     & packages_by_rule.get(2902, {}).keys()
                 )
 
+            correlation = []
             for package in matching_packages:
 
                 versions_2901 = set()
@@ -438,6 +439,14 @@ def investigate_alerts(agent_name, rule_id):
                     if closest_pair is not None:
                         if closest_difference <= max_time_difference:
                             if matching_architecture:
+                                correlation.append(
+                                    {
+                                        "package": package,
+                                        "time_difference": closest_difference,
+                                        "architecture": matching_architecture,
+                                        "version_match": None,
+                                    }
+                                )
                                 first_timestamp, second_timestamp = closest_pair
                                 print(f"\nPackage: {package}")
                                 print(f"Time Difference: {closest_difference}")
@@ -449,7 +458,13 @@ def investigate_alerts(agent_name, rule_id):
                                 else:
                                     print("Version Match: Unable to verify")
                                 print("-" * 50)
-        investigations.append({"burst": burst, "correlated_rules": correlation_results})
+        investigations.append(
+            {
+                "burst": burst,
+                "correlated_rules": correlation_results,
+                "package_correlations": correlation,
+            }
+        )
 
     return investigations
 
