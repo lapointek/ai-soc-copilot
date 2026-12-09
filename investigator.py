@@ -439,18 +439,23 @@ def investigate_alerts(agent_name, rule_id):
                     if closest_pair is not None:
                         if closest_difference <= max_time_difference:
                             if matching_architecture:
-                                correlation.append(
-                                    {
-                                        "package": package,
-                                        "time_difference": closest_difference,
-                                        "architecture": matching_architecture,
-                                        "version_match": (
-                                            matching_versions
-                                            if matching_versions
-                                            else None
-                                        ),
-                                    }
-                                )
+                                if versions_2901 and versions_2902:
+                                    if matching_versions:
+                                        version_match = True
+                                    else:
+                                        version_match = False
+                            else:
+                                version_match = None
+                            correlation.append(
+                                {
+                                    "package": package,
+                                    "time_difference": closest_difference,
+                                    "architecture": matching_architecture,
+                                    "version_match": (
+                                        matching_versions if matching_versions else None
+                                    ),
+                                }
+                            )
         investigations.append(
             {
                 "burst": burst,
