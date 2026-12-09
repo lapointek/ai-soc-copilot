@@ -444,20 +444,13 @@ def investigate_alerts(agent_name, rule_id):
                                         "package": package,
                                         "time_difference": closest_difference,
                                         "architecture": matching_architecture,
-                                        "version_match": None,
+                                        "version_match": (
+                                            matching_versions
+                                            if matching_versions
+                                            else None
+                                        ),
                                     }
                                 )
-                                first_timestamp, second_timestamp = closest_pair
-                                print(f"\nPackage: {package}")
-                                print(f"Time Difference: {closest_difference}")
-                                print(f"Rule 2901 Timestamp: {first_timestamp}")
-                                print(f"Rule 2902 Timestamp: {second_timestamp}")
-                                print("Architecture:", ", ".join(matching_architecture))
-                                if matching_versions:
-                                    print("Version Match:", matching_versions)
-                                else:
-                                    print("Version Match: Unable to verify")
-                                print("-" * 50)
         investigations.append(
             {
                 "burst": burst,
@@ -532,11 +525,22 @@ if __name__ == "__main__":
     investigations = investigate_alerts("kali", 2904)
     for i, investigation in enumerate(investigations, start=1):
         burst = investigation["burst"]
+        package_correlations = investigation["package_correlations"]
+        print("\nCORRELATED PACKAGES")
+        print("-" * 50)
+        for package_data in package_correlations:
+            print("Package:", package_data["package"])
+            print("Time Difference:", package_data["time_difference"])
+            print("Architecture:", ", ".join(package_data["architecture"]))
+            print("Version:", package_data["version_match"])
+            print("-" * 50)
+
         print("=" * 50)
         print(f"INVESTIGATION {i}")
         print("=" * 50)
 
         print("\nPRIMARY BURST")
+        print("-" * 50)
         print("Primary Rule:", burst["rule_id"])
         print("Description:", burst["description"])
         print("Alert Count:", burst["alert_count"])
