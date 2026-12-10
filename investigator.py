@@ -425,10 +425,10 @@ def investigate_alerts(agent_name, rule_id):
                 architecture_match = None
                 confidence = None
                 reason = None
-                # versions_2901 = set()
+                # versions_2901 = {"2.0.2"}
                 # versions_2902 = {"2.0.2"}
-                architectures_2901 = {"amd64"}
-                architectures_2902 = {"amd64"}
+                # architectures_2901 = {"amd64"}
+                # architectures_2902 = set()
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
                 if timestamps_2901 and timestamps_2902:
@@ -482,11 +482,20 @@ def investigate_alerts(agent_name, rule_id):
 
                             elif confidence == "Medium":
                                 if version_match is None and architecture_match is True:
-                                    reason = "Package and architecture match; timestamps are within five minutes, but version information is unavailable."
+                                    if not versions_2901:
+                                        reason = "Package and architecture match; timestamps are within five minutes, but Rule 2901 version information is unavailable."
+                                    elif not versions_2902:
+                                        reason = "Package and architecture match; timestamps are within five minutes, but Rule 2902 version information is unavailable."
+
                                 elif (
                                     architecture_match is None and version_match is True
                                 ):
-                                    reason = "Package and version match; timestamps are within five minutes, but architecture information is unavailable."
+                                    if not architectures_2901:
+                                        reason = "Package and version match; timestamps are within five minutes, but Rule 2901 architecture information is unavailable."
+
+                                    elif not architectures_2902:
+                                        reason = "Package and version match; timestamps are within five minutes, but Rule 2902 architecture information is unavailable."
+
                                 elif (
                                     version_match is None and architecture_match is None
                                 ):
@@ -508,7 +517,17 @@ def investigate_alerts(agent_name, rule_id):
                                 {
                                     "package": package,
                                     "time_difference": closest_difference,
-                                    "architecture": matching_architecture,
+                                    "architecture_match": architecture_match,
+                                    "architecture_2901": (
+                                        architectures_2901
+                                        if architectures_2901
+                                        else "Unavailable"
+                                    ),
+                                    "architecture_2902": (
+                                        architectures_2902
+                                        if architectures_2902
+                                        else "Unavailable"
+                                    ),
                                     "version_match": version_match,
                                     "versions_2901": (
                                         versions_2901
@@ -605,9 +624,23 @@ if __name__ == "__main__":
         for package_data in package_correlations:
             versions_2901 = package_data["versions_2901"]
             versions_2902 = package_data["versions_2902"]
+            architecture_2901 = package_data["architecture_2901"]
+            architecture_2902 = package_data["architecture_2902"]
             print("Package:", package_data["package"])
             print("Time Difference:", package_data["time_difference"])
-            print("Architecture:", ", ".join(package_data["architecture"]))
+
+            if isinstance(architecture_2901, set):
+                architecture_2901 = ", ".join(architecture_2901)
+            if isinstance(architecture_2902, set):
+                architecture_2902 = ", ".join(architecture_2902)
+            print("Rule 2901 Architecture:", architecture_2901)
+            print("Rule 2902 Architecture:", architecture_2902)
+
+            if package_data["architecture_match"] is None:
+                print("Architecture Match: Unable to verify")
+            else:
+                print("Architecture Match:", package_data["architecture_match"])
+
             if isinstance(versions_2901, set):
                 versions_2901 = ", ".join(sorted(versions_2901))
             if isinstance(versions_2902, set):
@@ -618,6 +651,7 @@ if __name__ == "__main__":
                 print("Version Match: Unable to verify")
             else:
                 print("Version Match:", package_data["version_match"])
+
             print("Confidence:", package_data["confidence"])
             print("Reason:", package_data["reason"])
             print("-" * 50)
