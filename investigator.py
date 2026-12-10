@@ -422,10 +422,13 @@ def investigate_alerts(agent_name, rule_id):
                 closest_difference = None
                 closest_pair = None
                 version_match = None
+                architecture_match = None
                 confidence = None
                 reason = None
-                # versions_2901 = {"2.0.2"}
-                # versions_2902 = set()
+                # versions_2901 = set()
+                # versions_2902 = {"2.0.2"}
+                architectures_2901 = {"amd64"}
+                architectures_2902 = {"amd64"}
                 matching_versions = versions_2901 & versions_2902
                 matching_architecture = architectures_2901 & architectures_2902
                 if timestamps_2901 and timestamps_2902:
@@ -443,36 +446,63 @@ def investigate_alerts(agent_name, rule_id):
 
                     if closest_pair is not None:
                         if closest_difference <= max_time_difference:
-                            if matching_architecture:
-                                if versions_2901 and versions_2902:
-                                    if matching_versions:
-                                        version_match = True
-                                    else:
-                                        version_match = False
+                            if architectures_2901 and architectures_2902:
+                                if matching_architecture:
+                                    architecture_match = True
                                 else:
-                                    version_match = None
+                                    architecture_match = False
+                            else:
+                                architecture_match = None
 
-                                if (
-                                    version_match is True
-                                    and matching_architecture
-                                    and closest_difference <= max_time_difference
-                                ):
-                                    confidence = "High"
-                                elif (
-                                    version_match is None
-                                    and matching_architecture
-                                    and closest_difference <= max_time_difference
-                                ):
-                                    confidence = "Medium"
+                            if versions_2901 and versions_2902:
+                                if matching_versions:
+                                    version_match = True
                                 else:
-                                    confidence = "Low"
+                                    version_match = False
+                            else:
+                                version_match = None
 
-                                if confidence == "High":
-                                    reason = "Package names match. Architecture matches. Versions match. Alerts occurred within five minutes."
-                                elif confidence == "Medium":
+                            if (
+                                version_match is True
+                                and architecture_match is True
+                                and closest_difference <= max_time_difference
+                            ):
+                                confidence = "High"
+                            elif (
+                                version_match is None
+                                or architecture_match is None
+                                and closest_difference <= max_time_difference
+                            ):
+                                confidence = "Medium"
+                            else:
+                                confidence = "Low"
+
+                            if confidence == "High":
+                                reason = "Package names match. Architecture matches. Versions match. Alerts occurred within five minutes."
+
+                            elif confidence == "Medium":
+                                if version_match is None and architecture_match is True:
                                     reason = "Package and architecture match; timestamps are within five minutes, but version information is unavailable."
+                                elif (
+                                    architecture_match is None and version_match is True
+                                ):
+                                    reason = "Package and version match; timestamps are within five minutes, but architecture information is unavailable."
+                                elif (
+                                    version_match is None and architecture_match is None
+                                ):
+                                    reason = "Package names match and timestamps are within five minutes, but version and architecture information are unavailable."
+
+                            elif confidence == "Low":
+                                if version_match is False:
+                                    reason = "Package versions do not match."
+                                elif architecture_match is False:
+                                    reason = "No matching architecture was found."
+                                elif closest_difference > max_time_difference:
+                                    reason = (
+                                        "Alerts occured more than five minutes apart."
+                                    )
                                 else:
-                                    reason = "Something doesn't meet our correlation criteria."
+                                    reason = "Package correlation has insufficient supporting evidence."
 
                             correlation.append(
                                 {
