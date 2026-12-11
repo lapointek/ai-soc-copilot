@@ -562,8 +562,8 @@ def evaluate_package_confidence(
     return confidence, reason
 
 
-def investigate_alerts(agent_name, rule_id):
-    bursts = detect_alert_bursts(agent_name, rule_id)
+def investigate_alerts(agent_name, grouped_rule_id):
+    bursts = detect_alert_bursts(agent_name, grouped_rule_id)
     investigations = []
     max_time_difference = 300
     related_rules = {2904: [2901, 2902]}
@@ -576,9 +576,10 @@ def investigate_alerts(agent_name, rule_id):
         grouped_alerts = group_alerts_by_rule(alerts)
         supporting_rule_ids = related_rules.get(burst["rule_id"], [])
         relevant_grouped_alerts = {
-            rule_id: alerts
-            for rule_id, alerts in grouped_alerts.items()
-            if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids
+            grouped_rule_id: alerts
+            for grouped_rule_id, alerts in grouped_alerts.items()
+            if grouped_rule_id == burst["rule_id"]
+            or grouped_rule_id in supporting_rule_ids
         }
 
         packages_by_rule = group_packages_by_rule(relevant_grouped_alerts)
