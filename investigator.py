@@ -479,8 +479,8 @@ def correlate_packages(packages_by_rule, max_time_difference):
 
 
 def debug_package_confidence():
-    versions_2901 = set()
-    versions_2902 = set()
+    versions_2901 = {"2.0.3"}
+    versions_2902 = {"2.0.3"}
     architectures_2901 = {"amd64"}
     architectures_2902 = {"amd64"}
     version_match = None
@@ -502,8 +502,14 @@ def debug_package_confidence():
         architectures_2902,
     )
     print("=" * 50)
-    print("Debug package confidence")
+    print("Debug Package Confidence")
     print("=" * 50)
+    print("Architecture 2901:", architectures_2901)
+    print("Architecture 2902:", architectures_2902)
+    print("Architecture Match:", architecture_match)
+    print("Version 2901:", versions_2901)
+    print("Version 2902:", versions_2902)
+    print("Version Match:", version_match)
     print("Confidence:", confidence)
     print("Reason:", reason)
     print()
