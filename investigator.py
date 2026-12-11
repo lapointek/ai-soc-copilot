@@ -521,8 +521,8 @@ def evaluate_package_confidence(
         confidence = "High"
     elif (
         (version_match is None or architecture_match is None)
-        and version_match is None
-        and architecture_match is None
+        and version_match is not False
+        and architecture_match is not False
         and within_time_limit
     ):
         confidence = "Medium"
