@@ -283,8 +283,6 @@ def detect_alert_bursts(
                 )
                 last_burst_end = bursts[-1]["last_seen"]
 
-    print("-" * 50)
-    print("Total timestamps:", len(timestamps))
     return bursts
 
 
@@ -326,6 +324,47 @@ def group_alerts_by_rule(alerts):
     return grouped
 
 
+def group_packages_by_rule(grouped_alerts):
+    packages_by_rule = {}
+    for rule_id, alerts in grouped_alerts.items():
+        packages = {}
+        for alert in alerts:
+            raw_alert = json.loads(alert["raw_json"])
+            package = raw_alert.get("data", {}).get("package")
+
+            if package:
+                if package not in packages:
+                    packages[package] = []
+
+                packages[package].append(alert)
+
+        packages_by_rule[rule_id] = packages
+
+    return packages_by_rule
+
+
+def summarize_correlated_rules(grouped_alerts):
+    correlation_results = []
+    for rule_id, alerts in grouped_alerts.items():
+        description = alerts[0]["description"]
+        levels = [alert["rule_level"] for alert in alerts]
+        highest_severity = max(levels)
+        timestamps = [alert["timestamp"] for alert in alerts]
+        first_seen = min(timestamps)
+        last_seen = max(timestamps)
+        correlation_results.append(
+            {
+                "rule_id": rule_id,
+                "highest_severity": highest_severity,
+                "alert_count": len(alerts),
+                "description": description,
+                "first_seen": first_seen,
+                "last_seen": last_seen,
+            }
+        )
+    return correlation_results
+
+
 def investigate_alerts(agent_name, rule_id):
     bursts = detect_alert_bursts(agent_name, rule_id)
     investigations = []
@@ -336,213 +375,176 @@ def investigate_alerts(agent_name, rule_id):
         alerts = get_alerts_between(
             burst["agent_name"], burst["first_seen"], burst["last_seen"]
         )
+
         grouped_alerts = group_alerts_by_rule(alerts)
-        correlation_results = []
-
         supporting_rule_ids = related_rules.get(burst["rule_id"], [])
+        relevant_grouped_alerts = {
+            rule_id: alerts
+            for rule_id, alerts in grouped_alerts.items()
+            if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids
+        }
 
-        packages_by_rule = {}
+        packages_by_rule = group_packages_by_rule(relevant_grouped_alerts)
 
-        for rule_id, alerts in grouped_alerts.items():
-            if rule_id == burst["rule_id"] or rule_id in supporting_rule_ids:
-                packages = {}
-                for alert in alerts:
-                    raw_alert = json.loads(alert["raw_json"])
-                    package = raw_alert["data"].get("package")
+        correlation_results = summarize_correlated_rules(relevant_grouped_alerts)
 
-                    if package:
-                        if package not in packages:
-                            packages[package] = []
+        matching_packages = (
+            packages_by_rule.get(2901, {}).keys()
+            & packages_by_rule.get(2902, {}).keys()
+        )
 
-                        packages[package].append(alert)
+    correlation = []
+    for package in matching_packages:
 
-                packages_by_rule[rule_id] = packages
+        versions_2901 = set()
+        versions_2902 = set()
+        architectures_2901 = set()
+        architectures_2902 = set()
+        alerts_2901 = packages_by_rule[2901][package]
+        alerts_2902 = packages_by_rule[2902][package]
 
-                description = alerts[0]["description"]
-                levels = [alert["rule_level"] for alert in alerts]
-                highest_severity = max(levels)
-                timestamps = [alert["timestamp"] for alert in alerts]
-                first_seen = min(timestamps)
-                last_seen = max(timestamps)
-                correlation_results.append(
-                    {
-                        "rule_id": rule_id,
-                        "highest_severity": highest_severity,
-                        "alert_count": len(alerts),
-                        "description": description,
-                        "first_seen": first_seen,
-                        "last_seen": last_seen,
-                    }
-                )
-                matching_packages = (
-                    packages_by_rule.get(2901, {}).keys()
-                    & packages_by_rule.get(2902, {}).keys()
-                )
+        timestamps_2901 = []
+        for alert in alerts_2901:
+            raw_alert = json.loads(alert["raw_json"])
+            timestamp = datetime.fromisoformat(
+                raw_alert["@timestamp"].replace("Z", "+00:00")
+            )
+            timestamps_2901.append(timestamp)
+            version = raw_alert["data"].get("version")
+            architecture = raw_alert["data"].get("arch")
 
-            correlation = []
-            for package in matching_packages:
+            if version and version != "<none>":
+                versions_2901.add(version)
+            if architecture:
+                architectures_2901.add(architecture)
 
-                versions_2901 = set()
-                versions_2902 = set()
-                architectures_2901 = set()
-                architectures_2902 = set()
-                alerts_2901 = packages_by_rule[2901][package]
-                alerts_2902 = packages_by_rule[2902][package]
+        timestamps_2902 = []
+        for alert in alerts_2902:
+            raw_alert = json.loads(alert["raw_json"])
+            timestamp = datetime.fromisoformat(
+                raw_alert["@timestamp"].replace("Z", "+00:00")
+            )
+            timestamps_2902.append(timestamp)
+            version = raw_alert["data"].get("version")
+            architecture = raw_alert["data"].get("arch")
 
-                timestamps_2901 = []
-                for alert in alerts_2901:
-                    raw_alert = json.loads(alert["raw_json"])
-                    timestamp = datetime.fromisoformat(
-                        raw_alert["@timestamp"].replace("Z", "+00:00")
+            if version and version != "<none>":
+                versions_2902.add(version)
+            if architecture:
+                architectures_2902.add(architecture)
+
+        closest_difference = None
+        closest_pair = None
+        version_match = None
+        architecture_match = None
+        confidence = None
+        reason = None
+        # versions_2901 = {"2.0.2"}
+        # versions_2902 = {"2.0.2"}
+        # architectures_2901 = {"amd64"}
+        # architectures_2902 = set()
+        matching_versions = versions_2901 & versions_2902
+        matching_architecture = architectures_2901 & architectures_2902
+        if timestamps_2901 and timestamps_2902:
+            for timestamp_2901 in timestamps_2901:
+                for timestamp_2902 in timestamps_2902:
+                    difference = abs(timestamp_2901 - timestamp_2902).total_seconds()
+                    if closest_difference is None:
+                        closest_difference = difference
+                        closest_pair = (timestamp_2901, timestamp_2902)
+                    elif difference < closest_difference:
+                        closest_difference = difference
+                        closest_pair = (timestamp_2901, timestamp_2902)
+
+            if closest_pair is not None:
+                if closest_difference <= max_time_difference:
+                    if architectures_2901 and architectures_2902:
+                        if matching_architecture:
+                            architecture_match = True
+                        else:
+                            architecture_match = False
+                    else:
+                        architecture_match = None
+
+                    if versions_2901 and versions_2902:
+                        if matching_versions:
+                            version_match = True
+                        else:
+                            version_match = False
+                    else:
+                        version_match = None
+
+                    if (
+                        version_match is True
+                        and architecture_match is True
+                        and closest_difference <= max_time_difference
+                    ):
+                        confidence = "High"
+                    elif (
+                        version_match is None
+                        or architecture_match is None
+                        and closest_difference <= max_time_difference
+                    ):
+                        confidence = "Medium"
+                    else:
+                        confidence = "Low"
+
+                    if confidence == "High":
+                        reason = "Package names match. Architecture matches. Versions match. Alerts occurred within five minutes."
+
+                    elif confidence == "Medium":
+                        if version_match is None and architecture_match is True:
+                            if not versions_2901:
+                                reason = "Package and architecture match; timestamps are within five minutes, but Rule 2901 version information is unavailable."
+                            elif not versions_2902:
+                                reason = "Package and architecture match; timestamps are within five minutes, but Rule 2902 version information is unavailable."
+
+                        elif architecture_match is None and version_match is True:
+                            if not architectures_2901:
+                                reason = "Package and version match; timestamps are within five minutes, but Rule 2901 architecture information is unavailable."
+
+                            elif not architectures_2902:
+                                reason = "Package and version match; timestamps are within five minutes, but Rule 2902 architecture information is unavailable."
+
+                        elif version_match is None and architecture_match is None:
+                            reason = "Package names match and timestamps are within five minutes, but version and architecture information are unavailable."
+
+                    elif confidence == "Low":
+                        if version_match is False:
+                            reason = "Package versions do not match."
+                        elif architecture_match is False:
+                            reason = "No matching architecture was found."
+                        elif closest_difference > max_time_difference:
+                            reason = "Alerts occured more than five minutes apart."
+                        else:
+                            reason = "Package correlation has insufficient supporting evidence."
+
+                    correlation.append(
+                        {
+                            "package": package,
+                            "time_difference": closest_difference,
+                            "architecture_match": architecture_match,
+                            "architecture_2901": (
+                                architectures_2901
+                                if architectures_2901
+                                else "Unavailable"
+                            ),
+                            "architecture_2902": (
+                                architectures_2902
+                                if architectures_2902
+                                else "Unavailable"
+                            ),
+                            "version_match": version_match,
+                            "versions_2901": (
+                                versions_2901 if versions_2901 else "Unavailable"
+                            ),
+                            "versions_2902": (
+                                versions_2902 if versions_2902 else "Unavailable"
+                            ),
+                            "confidence": confidence,
+                            "reason": reason,
+                        }
                     )
-                    timestamps_2901.append(timestamp)
-                    version = raw_alert["data"].get("version")
-                    architecture = raw_alert["data"].get("arch")
-
-                    if version and version != "<none>":
-                        versions_2901.add(version)
-                    if architecture:
-                        architectures_2901.add(architecture)
-
-                timestamps_2902 = []
-                for alert in alerts_2902:
-                    raw_alert = json.loads(alert["raw_json"])
-                    timestamp = datetime.fromisoformat(
-                        raw_alert["@timestamp"].replace("Z", "+00:00")
-                    )
-                    timestamps_2902.append(timestamp)
-                    version = raw_alert["data"].get("version")
-                    architecture = raw_alert["data"].get("arch")
-
-                    if version and version != "<none>":
-                        versions_2902.add(version)
-                    if architecture:
-                        architectures_2902.add(architecture)
-
-                closest_difference = None
-                closest_pair = None
-                version_match = None
-                architecture_match = None
-                confidence = None
-                reason = None
-                # versions_2901 = {"2.0.2"}
-                # versions_2902 = {"2.0.2"}
-                # architectures_2901 = {"amd64"}
-                # architectures_2902 = set()
-                matching_versions = versions_2901 & versions_2902
-                matching_architecture = architectures_2901 & architectures_2902
-                if timestamps_2901 and timestamps_2902:
-                    for timestamp_2901 in timestamps_2901:
-                        for timestamp_2902 in timestamps_2902:
-                            difference = abs(
-                                timestamp_2901 - timestamp_2902
-                            ).total_seconds()
-                            if closest_difference is None:
-                                closest_difference = difference
-                                closest_pair = (timestamp_2901, timestamp_2902)
-                            elif difference < closest_difference:
-                                closest_difference = difference
-                                closest_pair = (timestamp_2901, timestamp_2902)
-
-                    if closest_pair is not None:
-                        if closest_difference <= max_time_difference:
-                            if architectures_2901 and architectures_2902:
-                                if matching_architecture:
-                                    architecture_match = True
-                                else:
-                                    architecture_match = False
-                            else:
-                                architecture_match = None
-
-                            if versions_2901 and versions_2902:
-                                if matching_versions:
-                                    version_match = True
-                                else:
-                                    version_match = False
-                            else:
-                                version_match = None
-
-                            if (
-                                version_match is True
-                                and architecture_match is True
-                                and closest_difference <= max_time_difference
-                            ):
-                                confidence = "High"
-                            elif (
-                                version_match is None
-                                or architecture_match is None
-                                and closest_difference <= max_time_difference
-                            ):
-                                confidence = "Medium"
-                            else:
-                                confidence = "Low"
-
-                            if confidence == "High":
-                                reason = "Package names match. Architecture matches. Versions match. Alerts occurred within five minutes."
-
-                            elif confidence == "Medium":
-                                if version_match is None and architecture_match is True:
-                                    if not versions_2901:
-                                        reason = "Package and architecture match; timestamps are within five minutes, but Rule 2901 version information is unavailable."
-                                    elif not versions_2902:
-                                        reason = "Package and architecture match; timestamps are within five minutes, but Rule 2902 version information is unavailable."
-
-                                elif (
-                                    architecture_match is None and version_match is True
-                                ):
-                                    if not architectures_2901:
-                                        reason = "Package and version match; timestamps are within five minutes, but Rule 2901 architecture information is unavailable."
-
-                                    elif not architectures_2902:
-                                        reason = "Package and version match; timestamps are within five minutes, but Rule 2902 architecture information is unavailable."
-
-                                elif (
-                                    version_match is None and architecture_match is None
-                                ):
-                                    reason = "Package names match and timestamps are within five minutes, but version and architecture information are unavailable."
-
-                            elif confidence == "Low":
-                                if version_match is False:
-                                    reason = "Package versions do not match."
-                                elif architecture_match is False:
-                                    reason = "No matching architecture was found."
-                                elif closest_difference > max_time_difference:
-                                    reason = (
-                                        "Alerts occured more than five minutes apart."
-                                    )
-                                else:
-                                    reason = "Package correlation has insufficient supporting evidence."
-
-                            correlation.append(
-                                {
-                                    "package": package,
-                                    "time_difference": closest_difference,
-                                    "architecture_match": architecture_match,
-                                    "architecture_2901": (
-                                        architectures_2901
-                                        if architectures_2901
-                                        else "Unavailable"
-                                    ),
-                                    "architecture_2902": (
-                                        architectures_2902
-                                        if architectures_2902
-                                        else "Unavailable"
-                                    ),
-                                    "version_match": version_match,
-                                    "versions_2901": (
-                                        versions_2901
-                                        if versions_2901
-                                        else "Unavailable"
-                                    ),
-                                    "versions_2902": (
-                                        versions_2902
-                                        if versions_2902
-                                        else "Unavailable"
-                                    ),
-                                    "confidence": confidence,
-                                    "reason": reason,
-                                }
-                            )
 
         investigations.append(
             {
@@ -619,6 +621,35 @@ if __name__ == "__main__":
     for i, investigation in enumerate(investigations, start=1):
         burst = investigation["burst"]
         package_correlations = investigation["package_correlations"]
+
+        print()
+        print("=" * 50)
+        print(f"INVESTIGATION {i}")
+        print("=" * 50)
+
+        print("\nPRIMARY BURST")
+        print("-" * 50)
+        print("Primary Rule:", burst["rule_id"])
+        print("Description:", burst["description"])
+        print("Alert Count:", burst["alert_count"])
+        print("Burst Alert Count:", burst["alert_count"])
+        print("First Seen:", burst["first_seen"])
+        print("Last Seen:", burst["last_seen"])
+
+        print("\nRELATED RULES")
+        print("-" * 50)
+
+        for rule in investigation["correlated_rules"]:
+            if rule["rule_id"] == burst["rule_id"]:
+                continue
+            print("Related Rule:", rule["rule_id"])
+            print("Description:", rule["description"])
+            print("Alert Count:", rule["alert_count"])
+            print("Highest Severity:", rule["highest_severity"])
+            print("First Seen:", rule["first_seen"])
+            print("Last Seen:", rule["last_seen"])
+            print("-" * 50)
+
         print("\nCORRELATED PACKAGES")
         print("-" * 50)
         for package_data in package_correlations:
@@ -654,34 +685,6 @@ if __name__ == "__main__":
 
             print("Confidence:", package_data["confidence"])
             print("Reason:", package_data["reason"])
-            print("-" * 50)
-
-        print("=" * 50)
-        print(f"INVESTIGATION {i}")
-        print("=" * 50)
-
-        print("\nPRIMARY BURST")
-        print("-" * 50)
-        print("Primary Rule:", burst["rule_id"])
-        print("Description:", burst["description"])
-        print("Alert Count:", burst["alert_count"])
-        print("Burst Alert Count:", burst["alert_count"])
-        print("First Seen:", burst["first_seen"])
-        print("Last Seen:", burst["last_seen"])
-
-        print("\nRELATED RULES")
-        print("-" * 50)
-
-        for rule in investigation["correlated_rules"]:
-            if rule["rule_id"] == burst["rule_id"]:
-                continue
-            print("Related Rule:", rule["rule_id"])
-            print("Description:", rule["description"])
-            print("Alert Count:", rule["alert_count"])
-            print("Highest Severity:", rule["highest_severity"])
-            print("First Seen:", rule["first_seen"])
-            print("Last Seen:", rule["last_seen"])
-
             print("-" * 50)
 
     print("Number of investigations:", len(investigations))
