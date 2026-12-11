@@ -384,6 +384,8 @@ def correlate_packages(packages_by_rule, max_time_difference):
         closest_pair = None
         version_match = None
         architecture_match = None
+        confidence = None
+        reason = None
 
         for alert in alerts_2901:
             raw_alert = json.loads(alert["raw_json"])
@@ -428,23 +430,21 @@ def correlate_packages(packages_by_rule, max_time_difference):
             matching_architecture = architectures_2901 & architectures_2902
             if closest_pair is not None:
                 within_time_limit = closest_difference <= max_time_difference
-
-                if within_time_limit:
-                    if architectures_2901 and architectures_2902:
-                        if matching_architecture:
-                            architecture_match = True
-                        else:
-                            architecture_match = False
+                if architectures_2901 and architectures_2902:
+                    if matching_architecture:
+                        architecture_match = True
                     else:
-                        architecture_match = None
+                        architecture_match = False
+                else:
+                    architecture_match = None
 
-                    if versions_2901 and versions_2902:
-                        if matching_versions:
-                            version_match = True
-                        else:
-                            version_match = False
+                if versions_2901 and versions_2902:
+                    if matching_versions:
+                        version_match = True
                     else:
-                        version_match = None
+                        version_match = False
+                else:
+                    version_match = None
 
                 confidence, reason = evaluate_package_confidence(
                     version_match,
