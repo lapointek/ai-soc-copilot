@@ -480,7 +480,7 @@ def correlate_packages(packages_by_rule, max_time_difference):
 
 def debug_package_confidence():
     versions_2901 = set()
-    versions_2902 = {"2.0.2"}
+    versions_2902 = set()
     architectures_2901 = {"amd64"}
     architectures_2902 = {"amd64"}
     version_match = None
@@ -501,8 +501,12 @@ def debug_package_confidence():
         architectures_2901,
         architectures_2902,
     )
+    print("=" * 50)
+    print("Debug package confidence")
+    print("=" * 50)
     print("Confidence:", confidence)
     print("Reason:", reason)
+    print()
 
 
 def evaluate_package_confidence(
@@ -511,8 +515,8 @@ def evaluate_package_confidence(
     within_time_limit,
     versions_2901,
     versions_2902,
-    architecture_2901,
-    architecture_2902,
+    architectures_2901,
+    architectures_2902,
 ):
     confidence = None
     reason = None
@@ -534,15 +538,18 @@ def evaluate_package_confidence(
 
     elif confidence == "Medium":
         if version_match is None and architecture_match is True:
-            if not versions_2901:
+            if not versions_2901 and not versions_2902:
+                reason = "Package and architecture match; timestamps are within five minutes, but Rule 2901 and Rule 2902 version information is unavailable."
+            elif not versions_2901:
                 reason = "Package and architecture match; timestamps are within five minutes, but Rule 2901 version information is unavailable."
             elif not versions_2902:
                 reason = "Package and architecture match; timestamps are within five minutes, but Rule 2902 version information is unavailable."
 
         elif architecture_match is None and version_match is True:
-            if not architectures_2901:
+            if not architectures_2901 and not architectures_2902:
+                reason = "Package and version match; timestamps are within five minutes, but Rule 2901 and Rule 2902 architecture information is unavailable."
+            elif architecture_2901 is None and architecture_2902 is None:
                 reason = "Package and version match; timestamps are within five minutes, but Rule 2901 architecture information is unavailable."
-
             elif not architectures_2902:
                 reason = "Package and version match; timestamps are within five minutes, but Rule 2902 architecture information is unavailable."
 
@@ -600,7 +607,6 @@ def investigate_alerts(agent_name, grouped_rule_id):
 
 
 if __name__ == "__main__":
-    # debug_package_confidence()
 
     # Print statement for recent alerts
     # alerts = get_recent_alerts()
@@ -730,7 +736,9 @@ if __name__ == "__main__":
             print("Reason:", package_data["reason"])
             print("-" * 50)
 
-    print("Number of investigations:", len(investigations))
+    print("Number of total investigations:", len(investigations))
+    print()
+    debug_package_confidence()
     # print(f"Total alerts found: {len(alerts)}")
     alerts = get_alerts_by_rule("kali", 2901)
 
