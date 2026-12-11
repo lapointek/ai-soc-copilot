@@ -519,7 +519,12 @@ def evaluate_package_confidence(
 
     if version_match is True and architecture_match is True and within_time_limit:
         confidence = "High"
-    elif version_match is None or architecture_match is None and within_time_limit:
+    elif (
+        (version_match is None or architecture_match is None)
+        and version_match is None
+        and architecture_match is None
+        and within_time_limit
+    ):
         confidence = "Medium"
     else:
         confidence = "Low"
@@ -549,7 +554,7 @@ def evaluate_package_confidence(
             reason = "Package versions do not match."
         elif architecture_match is False:
             reason = "No matching architecture was found."
-        elif within_time_limit:
+        elif not within_time_limit:
             reason = "Alerts occured more than five minutes apart."
         else:
             reason = "Package correlation has insufficient supporting evidence."
