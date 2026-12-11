@@ -478,6 +478,33 @@ def correlate_packages(packages_by_rule, max_time_difference):
     return correlation
 
 
+def debug_package_confidence():
+    versions_2901 = set()
+    versions_2902 = {"2.0.2"}
+    architectures_2901 = {"amd64"}
+    architectures_2902 = {"amd64"}
+    version_match = None
+    architecture_match = None
+
+    if versions_2901 and versions_2902:
+        version_match = bool(versions_2901 & versions_2902)
+
+    if architectures_2901 and architectures_2902:
+        architecture_match = bool(architectures_2901 & architectures_2902)
+
+    confidence, reason = evaluate_package_confidence(
+        version_match,
+        architecture_match,
+        True,
+        versions_2901,
+        versions_2902,
+        architectures_2901,
+        architectures_2902,
+    )
+    print("Confidence:", confidence)
+    print("Reason:", reason)
+
+
 def evaluate_package_confidence(
     version_match,
     architecture_match,
@@ -567,6 +594,7 @@ def investigate_alerts(agent_name, rule_id):
 
 
 if __name__ == "__main__":
+    # debug_package_confidence()
 
     # Print statement for recent alerts
     # alerts = get_recent_alerts()
