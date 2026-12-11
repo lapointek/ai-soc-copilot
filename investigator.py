@@ -555,7 +555,7 @@ def evaluate_package_confidence(
         elif architecture_match is False:
             reason = "No matching architecture was found."
         elif not within_time_limit:
-            reason = "Alerts occured more than five minutes apart."
+            reason = "Alerts occurred more than five minutes apart."
         else:
             reason = "Package correlation has insufficient supporting evidence."
 
