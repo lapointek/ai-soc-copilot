@@ -687,7 +687,6 @@ if __name__ == "__main__":
         print("Primary Rule:", burst["rule_id"])
         print("Description:", burst["description"])
         print("Alert Count:", burst["alert_count"])
-        print("Burst Alert Count:", burst["alert_count"])
         print("First Seen:", burst["first_seen"])
         print("Last Seen:", burst["last_seen"])
 
