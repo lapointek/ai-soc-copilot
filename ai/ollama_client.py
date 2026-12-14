@@ -11,3 +11,13 @@ payload = {
     ],
     "stream": False,
 }
+
+response = requests.post(OLLAMA_URL, json=payload)
+# Check HTTP status code and request succeeded otherwise raise exception
+response.raise_for_status()
+# Parse response body from JSON into a Python dictionary
+result = response.json()
+
+ai_response = result["message"]["content"]
+print(ai_response)
+print("Model:", result["model"])
