@@ -743,10 +743,6 @@ if __name__ == "__main__":
 
     print("Number of total investigations:", len(investigations))
     print()
+
     # debug_package_confidence()
     # print(f"Total alerts found: {len(alerts)}")
-    alerts = get_alerts_by_rule("kali", 2901)
-
-    # if alerts:
-    #     sample_alert = json.loads(alerts[0]["raw_json"])
-    #     print(json.dumps(sample_alert, indent=4))
