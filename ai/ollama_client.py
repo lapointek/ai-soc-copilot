@@ -1,12 +1,13 @@
 import requests
 import json
+from datetime import datetime
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "qwen3.5:4b"
 
 
 def generate_report(investigations):
-    investigation_json = json.dumps(investigations, indent=2)
+    investigation_json = json.dumps(investigations, indent=2, default=json_serializer)
     user_prompt = f"""
     Analyze the following Wazuh investigation results. Use only the supplied evidence.
 
@@ -31,3 +32,12 @@ def generate_report(investigations):
 
     ai_response = result["message"]["content"]
     return ai_response
+
+
+def json_serializer(value):
+    if isinstance(value, set):
+        return sorted(value)
+    elif isinstance(value, datetime):
+        return value.isoformat()
+    else:
+        raise TypeError(f"Type {type(value).__name__} is not JSON serializable")

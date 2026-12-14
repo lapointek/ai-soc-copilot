@@ -1,4 +1,8 @@
 .env
 data
 test.py
+__pycache__/__pycache__/investigator.cpython-315.pyc
+**/__pycache__
+*.py[cod]
+ai/__pycache__/ollama_client.cpython-315.pyc
 
