@@ -22,6 +22,7 @@ def generate_report(investigations):
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
+        "options": {"num_predict": 4096},
     }
 
     response = requests.post(OLLAMA_URL, json=payload)
@@ -29,6 +30,11 @@ def generate_report(investigations):
     response.raise_for_status()
     # Parse response body from JSON into a Python dictionary
     result = response.json()
+
+    # print("Done:", result.get("done"))
+    # print("Done reason:", result.get("done_reason"))
+    # print("Prompt tokens:", result.get("prompt_eval_count"))
+    # print("Generated tokens:", result.get("eval_count"))
 
     ai_response = result["message"]["content"]
     return ai_response
