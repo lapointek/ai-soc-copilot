@@ -36,7 +36,37 @@ def generate_report(investigations):
     - Never claim an event is malicious without supporting evidence.
     - Preserve the confidence levels assigned by the investigation engine.
     - Do not invent IP addresses, usernames, processes, packages, or timestamps.
-    - If evidence is insufficient, explicitly state that further investigation is required.
+    - If the supplied evidence is insufficient to establish a fact,
+    explicitly state that it is unknown or not established.
+    Never fill gaps with assumptions or speculation.
+    - Do not use general cybersecurity knowledge to add facts
+    or conclusions that are not present in the investigation results.
+    - Do not infer attacker intentions, causes, motivations,
+    or operational circumstances.
+    - Do not interpret alert volume as proof of automation.
+    - Do not interpret package names or versions as evidence
+    of malicious activity.
+    - Do not recommend containment actions unless the
+    investigation results establish a justification.
+    - Report only the findings established by the investigation engine.
+    - If a conclusion cannot be established from the supplied
+    evidence, explicitly state that it is not established.
+    - Do not infer operating system identity from agent names.
+    - Do not interpret correlated timestamps as proof of automation,
+    coordination, or batch processing.
+    - Do not describe correlations as proof of causation.
+    - Do not claim that a package association is valid beyond
+    the confidence and evidence supplied by the investigation engine.
+    - Do not introduce additional log sources, tools, or system
+    configurations as if they were observed evidence.
+    - Preserve all numerical values exactly as supplied.
+    - Treat confidence levels as assessments of evidence strength,
+  not proof of correctness.
+    - Never describe Medium or Low confidence correlations
+    as confirmed facts.
+    - Explain which evidence supports a correlation and
+    which information is missing.
+    - Never upgrade or downgrade confidence assigned by Python.
     """
 
     payload = {
@@ -46,7 +76,7 @@ def generate_report(investigations):
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
-        "options": {"num_predict": 4096},
+        "options": {"num_ctx": 8192, "num_predict": 6400},
     }
 
     response = requests.post(OLLAMA_URL, json=payload)
@@ -55,10 +85,11 @@ def generate_report(investigations):
     # Parse response body from JSON into a Python dictionary
     result = response.json()
 
-    # print("Done:", result.get("done"))
-    # print("Done reason:", result.get("done_reason"))
-    # print("Prompt tokens:", result.get("prompt_eval_count"))
-    # print("Generated tokens:", result.get("eval_count"))
+    print("Done:", result.get("done"))
+    print("Done reason:", result.get("done_reason"))
+    print("Prompt tokens:", result.get("prompt_eval_count"))
+    print("Generated tokens:", result.get("eval_count"))
+    print()
 
     ai_response = result["message"]["content"]
     return ai_response
