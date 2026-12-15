@@ -8,17 +8,41 @@ OLLAMA_MODEL = "qwen3.5:4b"
 
 def generate_report(investigations):
     investigation_json = json.dumps(investigations, indent=2, default=json_serializer)
+    # What should the AI do
     user_prompt = f"""
-    Analyze the following Wazuh investigation results. Use only the supplied evidence.
+    Generate a structured SOC investigation report using the following sections:
+
+    1. Investigation Summary
+    2. Confirmed Findings
+    3. Supporting Evidence
+    4. Confidence
+    5. Evidence Limitations
+    6. Recommended Next Steps
+    7. Use only findings supported by the supplied investigation results. Do not introduce external information or unsupported conclusions.
 
     Investigation results:
     {investigation_json}
     """
 
+    # How should the AI behave
+    system_prompt = f"""
+    You are a cybersecurity SOC analyst assisting with security investigations.
+
+    Follow these rules:
+    - Use only the evidence provided in the investigation results.
+    - Never invent, assume, or fabricate facts.
+    - Clearly distinguish observed facts from analytical inferences.
+    - Explicitly identify information that is unknown or unavailable.
+    - Never claim an event is malicious without supporting evidence.
+    - Preserve the confidence levels assigned by the investigation engine.
+    - Do not invent IP addresses, usernames, processes, packages, or timestamps.
+    - If evidence is insufficient, explicitly state that further investigation is required.
+    """
+
     payload = {
         "model": OLLAMA_MODEL,
         "messages": [
-            {"role": "system", "content": "You are a cybersecurity SOC analyst."},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
